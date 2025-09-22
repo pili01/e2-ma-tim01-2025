@@ -1,0 +1,152 @@
+package com.example.habittrackerrpg.dao;
+
+import androidx.lifecycle.LiveData;
+import androidx.room.Dao;
+import androidx.room.Delete;
+import androidx.room.Insert;
+import androidx.room.Query;
+import androidx.room.Update;
+import androidx.room.OnConflictStrategy;
+
+import com.example.habittrackerrpg.models.Task;
+import com.example.habittrackerrpg.enums.TaskStatus;
+
+import java.util.List;
+
+@Dao
+public interface TaskDao {
+    
+
+    @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
+    LiveData<List<Task>> getAllTasks();
+    
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    LiveData<Task> getTaskById(int id);
+    
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    Task getTaskByIdSync(int id);
+    
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    long insertTask(Task task);
+    
+    @Update
+    void updateTask(Task task);
+    
+    @Delete
+    void deleteTask(Task task);
+    
+
+    @Query("SELECT * FROM tasks WHERE status = :status ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByStatus(TaskStatus status);
+    
+    @Query("SELECT * FROM tasks WHERE status = :status ORDER BY createdAt DESC")
+    List<Task> getTasksByStatusSync(TaskStatus status);
+    
+    @Query("SELECT * FROM tasks WHERE status = 'ACTIVE' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getActiveTasks();
+    
+    @Query("SELECT * FROM tasks WHERE status = 'COMPLETED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getCompletedTasks();
+    
+    @Query("SELECT * FROM tasks WHERE status = 'CANCELLED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getCancelledTasks();
+    
+    @Query("SELECT * FROM tasks WHERE status = 'PAUSED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getPausedTasks();
+    
+
+    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByCategory(int categoryId);
+    
+    @Query("SELECT * FROM tasks WHERE categoryId = :categoryId AND status = :status ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByCategoryAndStatus(int categoryId, TaskStatus status);
+    
+
+    @Query("SELECT * FROM tasks WHERE isRecurring = 1 ORDER BY createdAt DESC")
+    LiveData<List<Task>> getRecurringTasks();
+    
+    @Query("SELECT * FROM tasks WHERE isRecurring = 0 ORDER BY createdAt DESC")
+    LiveData<List<Task>> getOneTimeTasks();
+    
+
+    @Query("SELECT * FROM tasks WHERE finishDate BETWEEN :startDate AND :endDate ORDER BY finishDate ASC")
+    LiveData<List<Task>> getTasksByDateRange(long startDate, long endDate);
+    
+    @Query("SELECT * FROM tasks WHERE finishDate >= :date ORDER BY finishDate ASC")
+    LiveData<List<Task>> getTasksFromDate(long date);
+    
+    @Query("SELECT * FROM tasks WHERE finishDate <= :date ORDER BY finishDate DESC")
+    LiveData<List<Task>> getTasksUntilDate(long date);
+    
+
+    @Query("SELECT * FROM tasks WHERE difficulty = :difficulty ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByDifficulty(int difficulty);
+    
+    @Query("SELECT * FROM tasks WHERE priority = :priority ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByPriority(int priority);
+    
+    @Query("SELECT * FROM tasks WHERE difficulty = :difficulty AND priority = :priority ORDER BY createdAt DESC")
+    LiveData<List<Task>> getTasksByDifficultyAndPriority(int difficulty, int priority);
+    
+
+    @Query("SELECT SUM(xpValue) FROM tasks WHERE status = 'COMPLETED'")
+    int getTotalXpEarned();
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = :status")
+    int getTaskCountByStatus(TaskStatus status);
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE categoryId = :categoryId")
+    int getTaskCountByCategory(int categoryId);
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'COMPLETED' AND categoryId = :categoryId")
+    int getCompletedTaskCountByCategory(int categoryId);
+    
+
+    @Query("SELECT * FROM tasks WHERE name LIKE '%' || :searchQuery || '%' OR description LIKE '%' || :searchQuery || '%' ORDER BY createdAt DESC")
+    LiveData<List<Task>> searchTasks(String searchQuery);
+    
+    @Query("SELECT * FROM tasks WHERE name LIKE '%' || :searchQuery || '%' AND status = :status ORDER BY createdAt DESC")
+    LiveData<List<Task>> searchTasksByStatus(String searchQuery, TaskStatus status);
+    
+
+    @Query("UPDATE tasks SET status = :status WHERE id = :id")
+    void updateTaskStatus(int id, TaskStatus status);
+    
+    @Query("UPDATE tasks SET status = 'COMPLETED' WHERE id = :id")
+    void markTaskAsCompleted(int id);
+    
+    @Query("UPDATE tasks SET status = 'CANCELLED' WHERE id = :id")
+    void markTaskAsCancelled(int id);
+    
+    @Query("UPDATE tasks SET status = 'PAUSED' WHERE id = :id")
+    void pauseTask(int id);
+    
+    @Query("UPDATE tasks SET status = 'ACTIVE' WHERE id = :id")
+    void resumeTask(int id);
+    
+
+    @Query("DELETE FROM tasks WHERE status = 'CANCELLED'")
+    void deleteCancelledTasks();
+    
+    @Query("DELETE FROM tasks WHERE categoryId = :categoryId")
+    void deleteTasksByCategory(int categoryId);
+    
+    @Query("UPDATE tasks SET status = :newStatus WHERE status = :oldStatus")
+    void updateTasksStatus(TaskStatus oldStatus, TaskStatus newStatus);
+    
+
+    @Query("SELECT COUNT(*) FROM tasks")
+    int getTotalTaskCount();
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'COMPLETED'")
+    int getCompletedTaskCount();
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'ACTIVE'")
+    int getActiveTaskCount();
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'CANCELLED'")
+    int getCancelledTaskCount();
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'PAUSED'")
+    int getPausedTaskCount();
+}

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/layoutTaskItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:layout_marginBottom="8dp"
+    android:background="@drawable/task_item_background"
+    android:elevation="2dp">
+
+    <!-- Task Name -->
+    <TextView
+        android:id="@+id/textViewTaskName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Naziv zadatka"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="@android:color/white"
+        android:layout_marginBottom="4dp" />
+
+    <!-- Task Time and Category -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/textViewTaskTime"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="10:30"
+            android:textSize="14sp"
+            android:textColor="@android:color/white" />
+
+        <TextView
+            android:id="@+id/textViewTaskCategory"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Kategorija"
+            android:textSize="14sp"
+            android:textColor="@android:color/white"
+            android:padding="4dp" />
+
+    </LinearLayout>
+
+    <!-- Status Change Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        android:id="@+id/layoutStatusButtons">
+
+        <Button
+            android:id="@+id/buttonComplete"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Završi"
+            android:textSize="10sp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/button_complete_background" />
+
+        <Button
+            android:id="@+id/buttonCancel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Otkaži"
+            android:textSize="10sp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/button_cancel_background" />
+
+        <Button
+            android:id="@+id/buttonPause"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Pauziraj"
+            android:textSize="10sp"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/button_pause_background" />
+
+        <Button
+            android:id="@+id/buttonActive"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Aktiviraj"
+            android:textSize="10sp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/button_active_background" />
+
+    </LinearLayout>
+
+</LinearLayout>
+

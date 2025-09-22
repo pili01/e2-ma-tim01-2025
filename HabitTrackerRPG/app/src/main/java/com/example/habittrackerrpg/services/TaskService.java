@@ -1,0 +1,670 @@
+package com.example.habittrackerrpg.services;
+
+import android.os.Handler;
+import android.util.Log;
+
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.example.habittrackerrpg.models.Task;
+import com.example.habittrackerrpg.models.TaskCategory;
+import com.example.habittrackerrpg.enums.TaskStatus;
+import com.example.habittrackerrpg.repositories.TaskRepository;
+import com.example.habittrackerrpg.repositories.TaskCategoryRepository;
+import com.example.habittrackerrpg.utils.TaskStatusValidator;
+
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
+import javax.inject.Inject;
+import javax.inject.Singleton;
+
+@Singleton
+public class TaskService {
+    
+    private static final String TAG = "TaskService";
+    
+    private final TaskRepository taskRepository;
+    private final TaskCategoryRepository categoryRepository;
+    private final Executor executor = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler();
+    
+    // Runnable for periodic status checks
+    private final Runnable statusCheckRunnable = new Runnable() {
+        @Override
+        public void run() {
+            executor.execute(() -> {
+                List<Task> activeTasks = taskRepository.getActiveTasks().getValue();
+                if (activeTasks != null) {
+                    long currentTime = System.currentTimeMillis();
+                    for (Task task : activeTasks) {
+                        if (task.getFinishDate() < currentTime) {
+                            task.setStatus(TaskStatus.CANCELLED);
+                            taskRepository.updateTask(task);
+                            Log.d(TAG, "Task " + task.getName() + " expired. Status updated to CANCELLED");
+                        }
+                    }
+                }
+                // Schedule next check in 60 seconds
+                handler.postDelayed(this, 60_000);
+            });
+        }
+    };
+    
+    @Inject
+    public TaskService(TaskRepository taskRepository, TaskCategoryRepository categoryRepository) {
+        this.taskRepository = taskRepository;
+        this.categoryRepository = categoryRepository;
+        
+        // Initialize test categories
+        initializeTestCategories();
+        
+        // Start periodic status checking
+        handler.post(statusCheckRunnable);
+    }
+    
+    private void initializeTestCategories() {
+        executor.execute(() -> {
+            try {
+                // Check if categories already exist by counting them
+                int categoryCount = categoryRepository.getTotalCategoryCountSync();
+                Log.d(TAG, "Broj postojećih kategorija: " + categoryCount);
+                if (categoryCount == 0) {
+                    
+                    // Create test categories
+                    TaskCategory healthCategory = new TaskCategory();
+                    healthCategory.setName("Zdravlje");
+                    healthCategory.setColor("#4CAF50"); // Green
+                    
+                    TaskCategory learningCategory = new TaskCategory();
+                    learningCategory.setName("Učenje");
+                    learningCategory.setColor("#2196F3"); // Blue
+                    
+                    TaskCategory workCategory = new TaskCategory();
+                    workCategory.setName("Posao");
+                    workCategory.setColor("#FF9800"); // Orange
+                    
+                    TaskCategory personalCategory = new TaskCategory();
+                    personalCategory.setName("Lično");
+                    personalCategory.setColor("#9C27B0"); // Purple
+                    
+                    // Insert categories
+                    Log.d(TAG, "Inserting test categories...");
+                    categoryRepository.insertCategory(healthCategory);
+                    categoryRepository.insertCategory(learningCategory);
+                    categoryRepository.insertCategory(workCategory);
+                    categoryRepository.insertCategory(personalCategory);
+                    
+                    Log.d(TAG, "Test categories initialized");
+                    
+                    // Wait a bit for insertion to complete
+                    try {
+                        Thread.sleep(100);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error initializing test categories", e);
+            }
+        });
+    }
+    
+    // Task creation with validation
+    public LiveData<Boolean> createTask(Task task) {
+        Log.d(TAG, "createTask() pozvan za: " + task.getName());
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                Log.d(TAG, "Pokretam validaciju zadatka");
+                // Validation
+                if (!isValidTask(task)) {
+                    Log.e(TAG, "Validacija zadatka neuspešna");
+                    result.postValue(false);
+                    return;
+                }
+                
+                Log.d(TAG, "Proveravam kategoriju ID: " + task.getCategoryId());
+                // Check if category exists by getting it directly from DAO
+                TaskCategory category = categoryRepository.getCategoryByIdSync(task.getCategoryId());
+                if (category == null) {
+                    Log.e(TAG, "Category with ID " + task.getCategoryId() + " not found");
+                    result.postValue(false);
+                    return;
+                }
+                
+                Log.d(TAG, "Kategorija pronađena: " + category.getName());
+                
+                // Set default values
+                task.setCreatedAt(System.currentTimeMillis());
+                task.setStatus(TaskStatus.ACTIVE);
+                
+                Log.d(TAG, "Ubacujem zadatak u bazu");
+                // Insert task
+                taskRepository.insertTask(task);
+                Log.d(TAG, "Task created successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error creating task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task completion with XP calculation
+    public LiveData<Boolean> completeTask(Task task) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (task == null) {
+                    Log.e(TAG, "Task is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                if (task.getStatus() != TaskStatus.ACTIVE) {
+                    Log.e(TAG, "Cannot complete task that is not active. Current status: " + task.getStatus());
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if task is not expired (finishDate should be in the past or now)
+                long currentTime = System.currentTimeMillis();
+                if (task.getFinishDate() > currentTime) {
+                    Log.e(TAG, "Cannot complete task that is scheduled for the future. finishDate: " + task.getFinishDate() + ", currentTime: " + currentTime + ", diff: " + (task.getFinishDate() - currentTime) + "ms");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Complete task
+                taskRepository.completeTask(task);
+                
+                // TODO: Add XP to user, check for level up, unlock badges, etc.
+                Log.d(TAG, "Task completed successfully: " + task.getName() + " (XP: " + String.valueOf(task.getXpValue()) + ")");
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error completing task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task cancellation
+    public LiveData<Boolean> cancelTask(Task task) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (task == null) {
+                    Log.e(TAG, "Task is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                if (task.getStatus() != TaskStatus.ACTIVE) {
+                    Log.e(TAG, "Cannot cancel task that is not active. Current status: " + task.getStatus());
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Cancel task
+                taskRepository.cancelTask(task);
+                Log.d(TAG, "Task cancelled successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error cancelling task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task pausing
+    public LiveData<Boolean> pauseTask(Task task, long remainingTime) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (task == null) {
+                    Log.e(TAG, "Task is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                if (task.getStatus() != TaskStatus.ACTIVE) {
+                    Log.e(TAG, "Cannot pause task that is not active. Current status: " + task.getStatus());
+                    result.postValue(false);
+                    return;
+                }
+                
+                if (remainingTime <= 0) {
+                    Log.e(TAG, "Remaining time must be positive");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Pause task
+                taskRepository.pauseTask(task, remainingTime);
+                Log.d(TAG, "Task paused successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error pausing task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task unpausing
+    public LiveData<Boolean> unpauseTask(Task task) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (task == null) {
+                    Log.e(TAG, "Task is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                if (task.getStatus() != TaskStatus.PAUSED) {
+                    Log.e(TAG, "Cannot unpause task that is not paused. Current status: " + task.getStatus());
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Calculate new finish date
+                long newFinishDate = System.currentTimeMillis() + task.getRemainingTime();
+                
+                // Unpause task
+                taskRepository.unpauseTask(task, newFinishDate);
+                Log.d(TAG, "Task unpaused successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error unpausing task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task update with validation
+    public LiveData<Boolean> updateTask(Task task) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (!isValidTask(task)) {
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if task exists
+                Task existingTask = taskRepository.getTaskByIdSync(task.getId());
+                if (existingTask == null) {
+                    Log.e(TAG, "Task with ID " + task.getId() + " not found");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if task can be modified
+                if (existingTask.getStatus() == TaskStatus.COMPLETED || existingTask.getStatus() == TaskStatus.CANCELLED) {
+                    Log.e(TAG, "Cannot update completed or cancelled task");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if category exists
+                TaskCategory category = categoryRepository.getCategoryByIdSync(task.getCategoryId());
+                if (category == null) {
+                    Log.e(TAG, "Category with ID " + task.getCategoryId() + " not found");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Update task
+                taskRepository.updateTask(task);
+                Log.d(TAG, "Task updated successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error updating task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Task deletion with validation
+    public LiveData<Boolean> deleteTask(Task task) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (task == null) {
+                    Log.e(TAG, "Task is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if task can be deleted
+                if (task.getStatus() == TaskStatus.COMPLETED) {
+                    Log.e(TAG, "Cannot delete completed task");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Delete task
+                taskRepository.deleteTask(task);
+                Log.d(TAG, "Task deleted successfully: " + task.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error deleting task", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Validation methods
+    private boolean isValidTask(Task task) {
+        if (task == null) {
+            Log.e(TAG, "Task is null");
+            return false;
+        }
+        
+        if (task.getName() == null || task.getName().trim().isEmpty()) {
+            Log.e(TAG, "Task name is empty");
+            return false;
+        }
+        
+        if (task.getName().length() > 100) {
+            Log.e(TAG, "Task name is too long (max 100 characters)");
+            return false;
+        }
+        
+        if (task.getDescription() != null && task.getDescription().length() > 500) {
+            Log.e(TAG, "Task description is too long (max 500 characters)");
+            return false;
+        }
+        
+        if (task.getCategoryId() <= 0) {
+            Log.e(TAG, "Invalid category ID");
+            return false;
+        }
+        
+        if (task.getDifficulty() < 1 || task.getDifficulty() > 4) {
+            Log.e(TAG, "Invalid difficulty (must be 1-4)");
+            return false;
+        }
+        
+        if (task.getPriority() < 1 || task.getPriority() > 4) {
+            Log.e(TAG, "Invalid priority (must be 1-4)");
+            return false;
+        }
+        
+        if (task.getFinishDate() <= 0) {
+            Log.e(TAG, "Invalid finish date");
+            return false;
+        }
+        
+        if (task.getFinishDate() < System.currentTimeMillis()) {
+            Log.e(TAG, "Finish date is in the past");
+            return false;
+        }
+        
+        return true;
+    }
+    
+    // Get all tasks
+    public LiveData<List<Task>> getAllTasks() {
+        return taskRepository.getAllTasks();
+    }
+    
+    // Get all categories
+    public LiveData<List<TaskCategory>> getAllCategories() {
+        return categoryRepository.getAllCategories();
+    }
+    
+    // Get task by ID
+    public LiveData<Task> getTaskById(int taskId) {
+        return taskRepository.getTaskById(taskId);
+    }
+    
+    // Get category by ID
+    public LiveData<TaskCategory> getCategoryById(int categoryId) {
+        return categoryRepository.getCategoryById(categoryId);
+    }
+    
+    // Get tasks with filters
+    public LiveData<List<Task>> getTasksByStatus(TaskStatus status) {
+        return taskRepository.getTasksByStatus(status);
+    }
+    
+    public LiveData<List<Task>> getTasksByCategory(int categoryId) {
+        return taskRepository.getTasksByCategory(categoryId);
+    }
+    
+    public LiveData<List<Task>> searchTasks(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            return taskRepository.getAllTasks();
+        }
+        return taskRepository.searchTasks(query.trim());
+    }
+    
+    // Statistics
+    public LiveData<Integer> getTotalXpEarned() {
+        return taskRepository.getTotalXpEarned();
+    }
+    
+    public LiveData<Integer> getTaskCountByStatus(TaskStatus status) {
+        return taskRepository.getTaskCountByStatus(status);
+    }
+    
+    // Auto-incomplete tasks that are older than 3 days
+    public LiveData<Integer> processAutoIncompleteTasks() {
+        MutableLiveData<Integer> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Get all active tasks
+                List<Task> activeTasks = taskRepository.getTasksByStatusSync(TaskStatus.ACTIVE);
+                int processedCount = 0;
+                
+                for (Task task : activeTasks) {
+                    if (TaskStatusValidator.shouldMarkAsIncomplete(task)) {
+                        task.setStatus(TaskStatus.INCOMPLETE);
+                        taskRepository.updateTaskSync(task);
+                        processedCount++;
+                        Log.d(TAG, "Auto-marked task as incomplete: " + task.getName());
+                    }
+                }
+                
+                Log.d(TAG, "Processed " + processedCount + " auto-incomplete tasks");
+                result.postValue(processedCount);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error processing auto-incomplete tasks", e);
+                result.postValue(0);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Category management methods
+    public LiveData<Boolean> createCategory(TaskCategory category) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (category == null || category.getName() == null || category.getName().trim().isEmpty()) {
+                    Log.e(TAG, "Invalid category data");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Validate color
+                if (category.getColor() == null || category.getColor().trim().isEmpty()) {
+                    Log.e(TAG, "Invalid category color");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if category name already exists
+                try {
+                    List<TaskCategory> existingCategories = categoryRepository.getAllCategoriesSync();
+                    if (existingCategories != null) {
+                        for (TaskCategory existing : existingCategories) {
+                            if (existing.getName() != null && existing.getName().equalsIgnoreCase(category.getName().trim())) {
+                                Log.e(TAG, "Category name already exists: " + category.getName());
+                                result.postValue(false);
+                                return;
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Error checking existing categories", e);
+                    // Continue with creation if we can't check existing categories
+                }
+                
+                // Create category
+                categoryRepository.insertCategory(category);
+                Log.d(TAG, "Category created successfully: " + category.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error creating category", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    public LiveData<Boolean> updateCategory(TaskCategory category) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (category == null || category.getName() == null || category.getName().trim().isEmpty()) {
+                    Log.e(TAG, "Invalid category data");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if category exists
+                TaskCategory existingCategory = categoryRepository.getCategoryByIdSync(category.getId());
+                if (existingCategory == null) {
+                    Log.e(TAG, "Category not found: " + category.getId());
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Update category
+                categoryRepository.updateCategory(category);
+                Log.d(TAG, "Category updated successfully: " + category.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error updating category", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    public LiveData<Boolean> deleteCategory(TaskCategory category) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                // Validation
+                if (category == null) {
+                    Log.e(TAG, "Category is null");
+                    result.postValue(false);
+                    return;
+                }
+                
+                // Check if category has active tasks
+                List<Task> activeTasks = taskRepository.getTasksByStatusSync(TaskStatus.ACTIVE);
+                for (Task task : activeTasks) {
+                    if (task.getCategoryId() == category.getId()) {
+                        Log.e(TAG, "Cannot delete category with active tasks: " + category.getName());
+                        result.postValue(false);
+                        return;
+                    }
+                }
+                
+                // Delete category
+                categoryRepository.deleteCategory(category);
+                Log.d(TAG, "Category deleted successfully: " + category.getName());
+                result.postValue(true);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error deleting category", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    public LiveData<Boolean> hasActiveTasksInCategory(int categoryId) {
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        executor.execute(() -> {
+            try {
+                List<Task> activeTasks = taskRepository.getTasksByStatusSync(TaskStatus.ACTIVE);
+                boolean hasActiveTasks = false;
+                
+                for (Task task : activeTasks) {
+                    if (task.getCategoryId() == categoryId) {
+                        hasActiveTasks = true;
+                        break;
+                    }
+                }
+                
+                result.postValue(hasActiveTasks);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error checking active tasks in category", e);
+                result.postValue(false);
+            }
+        });
+        
+        return result;
+    }
+    
+    // Cleanup
+    public void cleanup() {
+        handler.removeCallbacks(statusCheckRunnable);
+    }
+}

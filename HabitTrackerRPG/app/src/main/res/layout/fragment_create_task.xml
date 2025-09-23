@@ -149,6 +149,23 @@
 
         </RadioGroup>
 
+        <!-- Finish Date for One-time Tasks -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Dan izvršenja:"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/buttonFinishDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Izaberite dan izvršenja"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="@color/primary_color" />
+
         <!-- Recurring -->
         <CheckBox
             android:id="@+id/checkBoxRecurring"

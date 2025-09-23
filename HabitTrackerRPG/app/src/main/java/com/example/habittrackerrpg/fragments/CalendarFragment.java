@@ -209,45 +209,19 @@ public class CalendarFragment extends Fragment {
     }
     
     private boolean isTaskForDate(Task task, Calendar selectedCalendar) {
-        // For non-recurring tasks, check if task date matches selected date
+        // For non-recurring tasks, check if task finishDate matches selected date
         if (!task.isRecurring()) {
             Calendar taskCalendar = Calendar.getInstance();
-            taskCalendar.setTimeInMillis(task.getCreatedAt());
+            taskCalendar.setTimeInMillis(task.getFinishDate());
             return isSameDay(taskCalendar, selectedCalendar);
         }
         
-        // For recurring tasks, check if selected date falls within recurrence pattern
-        return isRecurringTaskForDate(task, selectedCalendar);
+        // For recurring tasks, check if task startDate matches selected date
+        Calendar taskCalendar = Calendar.getInstance();
+        taskCalendar.setTimeInMillis(task.getStartDate());
+        return isSameDay(taskCalendar, selectedCalendar);
     }
     
-    private boolean isRecurringTaskForDate(Task task, Calendar selectedCalendar) {
-        Calendar startCalendar = Calendar.getInstance();
-        startCalendar.setTimeInMillis(task.getStartDate());
-        
-        Calendar endCalendar = Calendar.getInstance();
-        endCalendar.setTimeInMillis(task.getEndDate());
-        
-        // Check if selected date is within task period
-        if (selectedCalendar.before(startCalendar) || selectedCalendar.after(endCalendar)) {
-            return false;
-        }
-        
-        // Check recurrence pattern
-        int interval = task.getRecurrenceInterval();
-        String unit = task.getRecurrenceUnit();
-        
-        if ("dan".equals(unit)) {
-            // Daily recurrence
-            long daysDiff = (selectedCalendar.getTimeInMillis() - startCalendar.getTimeInMillis()) / (24 * 60 * 60 * 1000);
-            return daysDiff % interval == 0;
-        } else if ("nedelja".equals(unit)) {
-            // Weekly recurrence
-            long weeksDiff = (selectedCalendar.getTimeInMillis() - startCalendar.getTimeInMillis()) / (7 * 24 * 60 * 60 * 1000);
-            return weeksDiff % interval == 0;
-        }
-        
-        return false;
-    }
     
     private boolean isSameDay(Calendar cal1, Calendar cal2) {
         return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR) &&

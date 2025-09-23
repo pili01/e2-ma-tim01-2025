@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.LinearLayout;
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import java.util.Calendar;
 
 import androidx.annotation.NonNull;
@@ -28,22 +29,18 @@ import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.models.TaskCategory;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
-
-import java.util.ArrayList;
-import java.util.List;
+import com.example.habittrackerrpg.utils.TaskStatusValidator;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
 @AndroidEntryPoint
 public class EditTaskFragment extends Fragment {
-    
+
     private static final String ARG_TASK_ID = "task_id";
     
     private TaskViewModel taskViewModel;
     private Task currentTask;
-    private int taskId;
     
-    // Views
     private EditText editTextTaskName;
     private EditText editTextDescription;
     private Spinner spinnerCategory;
@@ -56,14 +53,15 @@ public class EditTaskFragment extends Fragment {
     private Button buttonStartDate;
     private Button buttonEndDate;
     private Button buttonFinishDate;
+    private Button buttonExecutionTime;
     private Button buttonSaveTask;
-    private Button buttonCancel;
     
     // Date variables
     private Calendar startDate = Calendar.getInstance();
     private Calendar endDate = Calendar.getInstance();
     private Calendar finishDate = Calendar.getInstance();
-    
+    private Calendar executionTime = Calendar.getInstance();
+
     public static EditTaskFragment newInstance(int taskId) {
         EditTaskFragment fragment = new EditTaskFragment();
         Bundle args = new Bundle();
@@ -71,21 +69,13 @@ public class EditTaskFragment extends Fragment {
         fragment.setArguments(args);
         return fragment;
     }
-    
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (getArguments() != null) {
-            taskId = getArguments().getInt(ARG_TASK_ID);
-        }
-    }
-    
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         return inflater.inflate(R.layout.fragment_edit_task, container, false);
     }
-    
+
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -96,20 +86,11 @@ public class EditTaskFragment extends Fragment {
         // Initialize views
         initViews(view);
         
-        // Setup category spinner
-        setupCategorySpinner();
+        // Load task
+        loadTask();
         
-        // Setup recurring options
-        setupRecurringOptions();
-        
-        // Setup date pickers
-        setupDatePickers();
-        
-        // Setup buttons
-        setupButtons();
-        
-        // Load task details
-        loadTaskDetails();
+        // Setup listeners
+        setupListeners();
     }
     
     private void initViews(View view) {
@@ -125,194 +106,201 @@ public class EditTaskFragment extends Fragment {
         buttonStartDate = view.findViewById(R.id.buttonStartDate);
         buttonEndDate = view.findViewById(R.id.buttonEndDate);
         buttonFinishDate = view.findViewById(R.id.buttonFinishDate);
+        buttonExecutionTime = view.findViewById(R.id.buttonExecutionTime);
         buttonSaveTask = view.findViewById(R.id.buttonSaveTask);
-        buttonCancel = view.findViewById(R.id.buttonCancel);
     }
     
-    private void setupCategorySpinner() {
-        // Observe categories from ViewModel
-        taskViewModel.getCategories().observe(getViewLifecycleOwner(), categories -> {
-            if (categories != null) {
-                List<TaskCategory> categoryList = new ArrayList<>(categories);
-                ArrayAdapter<TaskCategory> adapter = new ArrayAdapter<>(requireContext(),
-                    android.R.layout.simple_spinner_item, categoryList);
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-                spinnerCategory.setAdapter(adapter);
-                
-                // Set selected category if task is loaded
-                if (currentTask != null) {
-                    setSelectedCategory(currentTask.getCategoryId());
+    private void loadTask() {
+        Bundle args = getArguments();
+        if (args != null) {
+            int taskId = args.getInt(ARG_TASK_ID);
+            
+            taskViewModel.getTaskById(taskId).observe(getViewLifecycleOwner(), task -> {
+                if (task != null) {
+                    currentTask = task;
+                    
+                    // Check if task can be edited
+                    TaskStatusValidator.ValidationResult editResult = TaskStatusValidator.canEditTask(task);
+                    if (!editResult.isValid()) {
+                        Toast.makeText(requireContext(), editResult.getMessage(), Toast.LENGTH_LONG).show();
+                        requireActivity().onBackPressed();
+                        return;
+                    }
+                    
+                    populateFields();
+                    setupCategorySpinner();
+                } else {
+                    Toast.makeText(requireContext(), "Zadatak nije pronađen", Toast.LENGTH_SHORT).show();
+                    requireActivity().onBackPressed();
                 }
-            }
-        });
+            });
+        }
     }
     
-    private void setupRecurringOptions() {
-        // Setup recurring checkbox listener
-        checkBoxRecurring.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            layoutRecurringOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-        });
-        
-        // Setup recurrence unit spinner
-        String[] units = {"Dan", "Nedelja"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(), 
-            android.R.layout.simple_spinner_item, units);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerRecurrenceUnit.setAdapter(adapter);
-    }
-    
-    private void setupDatePickers() {
-        buttonStartDate.setOnClickListener(v -> showDatePickerDialog(true));
-        buttonEndDate.setOnClickListener(v -> showDatePickerDialog(false));
-        buttonFinishDate.setOnClickListener(v -> showDatePickerDialog(false, true));
-    }
-    
-    private void setupButtons() {
-        buttonSaveTask.setOnClickListener(v -> saveTask());
-        buttonCancel.setOnClickListener(v -> requireActivity().onBackPressed());
-    }
-    
-    private void loadTaskDetails() {
-        taskViewModel.getTaskById(taskId).observe(getViewLifecycleOwner(), task -> {
-            if (task != null) {
-                currentTask = task;
-                populateForm();
-            } else {
-                Toast.makeText(requireContext(), "Zadatak nije pronađen", Toast.LENGTH_SHORT).show();
-                requireActivity().onBackPressed();
-            }
-        });
-    }
-    
-    private void populateForm() {
+    private void populateFields() {
         if (currentTask == null) return;
         
-        // Check if task can be edited
-        if (!canEditTask(currentTask)) {
-            Toast.makeText(requireContext(), "Zadatak se ne može menjati", Toast.LENGTH_SHORT).show();
-            requireActivity().onBackPressed();
-            return;
-        }
-        
-        // Populate basic fields
+        // Basic info
         editTextTaskName.setText(currentTask.getName());
         editTextDescription.setText(currentTask.getDescription());
         
-        // Set difficulty
-        setSelectedDifficulty(currentTask.getDifficulty());
-        
-        // Set priority
-        setSelectedPriority(currentTask.getPriority());
-        
-        // Set finish date
-        if (currentTask.getFinishDate() > 0) {
-            finishDate.setTimeInMillis(currentTask.getFinishDate());
+        // Difficulty
+        switch (currentTask.getDifficulty()) {
+            case 1: radioGroupDifficulty.check(R.id.radioVeryEasy); break;
+            case 2: radioGroupDifficulty.check(R.id.radioEasy); break;
+            case 3: radioGroupDifficulty.check(R.id.radioHard); break;
+            case 4: radioGroupDifficulty.check(R.id.radioExtreme); break;
         }
-        updateFinishDateButton();
         
-        // Set recurring options
+        // Priority
+        switch (currentTask.getPriority()) {
+            case 1: radioGroupPriority.check(R.id.radioNormal); break;
+            case 2: radioGroupPriority.check(R.id.radioImportant); break;
+            case 3: radioGroupPriority.check(R.id.radioVeryImportant); break;
+            case 4: radioGroupPriority.check(R.id.radioSpecial); break;
+        }
+        
+        // Recurring - DISABLE EDITING
         checkBoxRecurring.setChecked(currentTask.isRecurring());
+        checkBoxRecurring.setEnabled(false); // Cannot change recurring status
+        layoutRecurringOptions.setVisibility(currentTask.isRecurring() ? View.VISIBLE : View.GONE);
+        
         if (currentTask.isRecurring()) {
             editTextInterval.setText(String.valueOf(currentTask.getRecurrenceInterval()));
-            setSelectedRecurrenceUnit(currentTask.getRecurrenceUnit());
+            editTextInterval.setEnabled(false); // Cannot change interval
             
+            // Set recurrence unit spinner
+            String[] units = {"Dan", "Nedelja"};
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(), 
+                android.R.layout.simple_spinner_item, units);
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spinnerRecurrenceUnit.setAdapter(adapter);
+            spinnerRecurrenceUnit.setEnabled(false); // Cannot change unit
+            
+            // Set selected unit
+            String unit = currentTask.getRecurrenceUnit();
+            if ("dan".equals(unit)) {
+                spinnerRecurrenceUnit.setSelection(0);
+            } else if ("nedelja".equals(unit)) {
+                spinnerRecurrenceUnit.setSelection(1);
+            }
+            
+            // Set dates - DISABLE EDITING
             startDate.setTimeInMillis(currentTask.getStartDate());
             endDate.setTimeInMillis(currentTask.getEndDate());
-            updateDateButtons();
+            finishDate.setTimeInMillis(currentTask.getFinishDate());
+            
+            buttonFinishDate.setVisibility(View.GONE);
+            buttonStartDate.setVisibility(View.VISIBLE);
+            buttonEndDate.setVisibility(View.VISIBLE);
+            buttonStartDate.setEnabled(false); // Cannot change start date
+            buttonEndDate.setEnabled(false); // Cannot change end date
+        } else {
+            finishDate.setTimeInMillis(currentTask.getFinishDate());
+            
+            buttonFinishDate.setVisibility(View.VISIBLE);
+            buttonStartDate.setVisibility(View.GONE);
+            buttonEndDate.setVisibility(View.GONE);
+            buttonFinishDate.setEnabled(false); // Cannot change finish date
         }
         
-        // Set category (will be set when categories are loaded)
-        setSelectedCategory(currentTask.getCategoryId());
-    }
-    
-    private boolean canEditTask(Task task) {
-        // Cannot edit completed or cancelled tasks
-        if (task.getStatus() == TaskStatus.COMPLETED || task.getStatus() == TaskStatus.CANCELLED) {
-            return false;
-        }
-        
-        // For recurring tasks, can only edit future occurrences
-        if (task.isRecurring()) {
-            long currentTime = System.currentTimeMillis();
-            return currentTime < task.getStartDate();
-        }
-        
-        return true;
-    }
-    
-    private void setSelectedCategory(int categoryId) {
-        if (spinnerCategory.getAdapter() != null) {
-            ArrayAdapter<TaskCategory> adapter = (ArrayAdapter<TaskCategory>) spinnerCategory.getAdapter();
-            for (int i = 0; i < adapter.getCount(); i++) {
-                TaskCategory category = adapter.getItem(i);
-                if (category != null && category.getId() == categoryId) {
-                    spinnerCategory.setSelection(i);
-                    break;
-                }
+        // Execution time
+        String executionTimeStr = currentTask.getExecutionTime();
+        if (executionTimeStr != null && !executionTimeStr.isEmpty()) {
+            try {
+                String[] timeParts = executionTimeStr.split(":");
+                int hour = Integer.parseInt(timeParts[0]);
+                int minute = Integer.parseInt(timeParts[1]);
+                executionTime.set(Calendar.HOUR_OF_DAY, hour);
+                executionTime.set(Calendar.MINUTE, minute);
+            } catch (Exception e) {
+                Log.e("EditTaskFragment", "Error parsing execution time: " + executionTimeStr, e);
             }
         }
+        
+        updateDateButtons();
+        updateExecutionTimeButton();
     }
     
-    private void setSelectedDifficulty(int difficulty) {
-        int radioId = -1;
-        switch (difficulty) {
-            case 1: radioId = R.id.radioVeryEasy; break;
-            case 2: radioId = R.id.radioEasy; break;
-            case 3: radioId = R.id.radioHard; break;
-            case 4: radioId = R.id.radioExtreme; break;
-        }
-        if (radioId != -1) {
-            radioGroupDifficulty.check(radioId);
-        }
+    private void setupListeners() {
+        // Recurring checkbox
+        checkBoxRecurring.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            layoutRecurringOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            buttonFinishDate.setVisibility(isChecked ? View.GONE : View.VISIBLE);
+            buttonStartDate.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            buttonEndDate.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+        });
+        
+        // Date pickers
+        buttonStartDate.setOnClickListener(v -> showDatePickerDialog(true));
+        buttonEndDate.setOnClickListener(v -> showDatePickerDialog(false));
+        buttonFinishDate.setOnClickListener(v -> showFinishDatePickerDialog());
+        
+        // Time picker
+        buttonExecutionTime.setOnClickListener(v -> showTimePickerDialog());
+        
+        // Save button
+        buttonSaveTask.setOnClickListener(v -> saveTask());
     }
     
-    private void setSelectedPriority(int priority) {
-        int radioId = -1;
-        switch (priority) {
-            case 1: radioId = R.id.radioNormal; break;
-            case 2: radioId = R.id.radioImportant; break;
-            case 3: radioId = R.id.radioVeryImportant; break;
-            case 4: radioId = R.id.radioSpecial; break;
-        }
-        if (radioId != -1) {
-            radioGroupPriority.check(radioId);
-        }
-    }
-    
-    private void setSelectedRecurrenceUnit(String unit) {
-        if ("dan".equals(unit)) {
-            spinnerRecurrenceUnit.setSelection(0);
-        } else if ("nedelja".equals(unit)) {
-            spinnerRecurrenceUnit.setSelection(1);
-        }
+    private void setupCategorySpinner() {
+        taskViewModel.getCategories().observe(getViewLifecycleOwner(), categories -> {
+            if (categories != null) {
+                ArrayAdapter<TaskCategory> adapter = new ArrayAdapter<TaskCategory>(
+                    requireContext(), android.R.layout.simple_spinner_item, categories);
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                spinnerCategory.setAdapter(adapter);
+                
+                // Set selected category
+                for (int i = 0; i < categories.size(); i++) {
+                    if (categories.get(i).getId() == currentTask.getCategoryId()) {
+                        spinnerCategory.setSelection(i);
+                        break;
+                    }
+                }
+            }
+        });
     }
     
     private void showDatePickerDialog(boolean isStartDate) {
-        showDatePickerDialog(isStartDate, false);
-    }
-    
-    private void showDatePickerDialog(boolean isStartDate, boolean isFinishDate) {
-        Calendar calendar;
-        if (isFinishDate) {
-            calendar = finishDate;
-        } else {
-            calendar = isStartDate ? startDate : endDate;
-        }
-        
+        Calendar calendar = isStartDate ? startDate : endDate;
         DatePickerDialog datePickerDialog = new DatePickerDialog(requireContext(),
             (view, year, month, dayOfMonth) -> {
                 calendar.set(year, month, dayOfMonth);
-                if (isFinishDate) {
-                    updateFinishDateButton();
-                } else {
-                    updateDateButtons();
-                }
+                updateDateButtons();
             },
             calendar.get(Calendar.YEAR),
             calendar.get(Calendar.MONTH),
             calendar.get(Calendar.DAY_OF_MONTH)
         );
         datePickerDialog.show();
+    }
+    
+    private void showFinishDatePickerDialog() {
+        DatePickerDialog datePickerDialog = new DatePickerDialog(requireContext(),
+            (view, year, month, dayOfMonth) -> {
+                finishDate.set(year, month, dayOfMonth);
+                updateDateButtons();
+            },
+            finishDate.get(Calendar.YEAR),
+            finishDate.get(Calendar.MONTH),
+            finishDate.get(Calendar.DAY_OF_MONTH)
+        );
+        datePickerDialog.show();
+    }
+    
+    private void showTimePickerDialog() {
+        TimePickerDialog timePickerDialog = new TimePickerDialog(requireContext(),
+            (view, hourOfDay, minute) -> {
+                executionTime.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                executionTime.set(Calendar.MINUTE, minute);
+                updateExecutionTimeButton();
+            },
+            executionTime.get(Calendar.HOUR_OF_DAY),
+            executionTime.get(Calendar.MINUTE),
+            true
+        );
+        timePickerDialog.show();
     }
     
     private void updateDateButtons() {
@@ -327,108 +315,144 @@ public class EditTaskFragment extends Fragment {
             endDate.get(Calendar.MONTH) + 1,
             endDate.get(Calendar.YEAR));
         buttonEndDate.setText(endDateText);
-    }
-    
-    private void updateFinishDateButton() {
+        
         String finishDateText = String.format("%d.%d.%d.", 
             finishDate.get(Calendar.DAY_OF_MONTH),
             finishDate.get(Calendar.MONTH) + 1,
             finishDate.get(Calendar.YEAR));
-        buttonFinishDate.setText(finishDateText);
+        buttonFinishDate.setText("Dan: " + finishDateText);
+    }
+    
+    private void updateExecutionTimeButton() {
+        String timeText = String.format("%02d:%02d", 
+            executionTime.get(Calendar.HOUR_OF_DAY), 
+            executionTime.get(Calendar.MINUTE));
+        buttonExecutionTime.setText("Vreme izvršenja: " + timeText);
     }
     
     private void saveTask() {
-        if (!validateInput()) {
+        if (currentTask == null) return;
+        
+        // Validate inputs
+        String taskName = editTextTaskName.getText().toString().trim();
+        if (taskName.isEmpty()) {
+            Toast.makeText(requireContext(), "Unesite naziv zadatka", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        // Get form data
-        String taskName = editTextTaskName.getText().toString().trim();
         String description = editTextDescription.getText().toString().trim();
+        
+        // Get selected category
         TaskCategory selectedCategory = (TaskCategory) spinnerCategory.getSelectedItem();
-        int difficulty = getSelectedDifficulty();
-        int priority = getSelectedPriority();
-        boolean isRecurring = checkBoxRecurring.isChecked();
+        if (selectedCategory == null) {
+            Toast.makeText(requireContext(), "Odaberite kategoriju", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Get difficulty
+        int difficulty = -1;
+        if (radioGroupDifficulty.getCheckedRadioButtonId() == R.id.radioVeryEasy) difficulty = 1;
+        else if (radioGroupDifficulty.getCheckedRadioButtonId() == R.id.radioEasy) difficulty = 2;
+        else if (radioGroupDifficulty.getCheckedRadioButtonId() == R.id.radioHard) difficulty = 3;
+        else if (radioGroupDifficulty.getCheckedRadioButtonId() == R.id.radioExtreme) difficulty = 4;
+        
+        if (difficulty == -1) {
+            Toast.makeText(requireContext(), "Odaberite težinu zadatka", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Get priority
+        int priority = -1;
+        if (radioGroupPriority.getCheckedRadioButtonId() == R.id.radioNormal) priority = 1;
+        else if (radioGroupPriority.getCheckedRadioButtonId() == R.id.radioImportant) priority = 2;
+        else if (radioGroupPriority.getCheckedRadioButtonId() == R.id.radioVeryImportant) priority = 3;
+        else if (radioGroupPriority.getCheckedRadioButtonId() == R.id.radioSpecial) priority = 4;
+        
+        if (priority == -1) {
+            Toast.makeText(requireContext(), "Odaberite važnost zadatka", Toast.LENGTH_SHORT).show();
+            return;
+        }
         
         // Update task
         currentTask.setName(taskName);
-        currentTask.setDescription(description.isEmpty() ? null : description);
+        currentTask.setDescription(description);
         currentTask.setCategoryId(selectedCategory.getId());
         currentTask.setDifficulty(difficulty);
         currentTask.setPriority(priority);
-        currentTask.setRecurring(isRecurring);
-        currentTask.setFinishDate(finishDate.getTimeInMillis());
         
-        if (isRecurring) {
-            int interval = Integer.parseInt(editTextInterval.getText().toString());
-            String unit = spinnerRecurrenceUnit.getSelectedItem().toString().toLowerCase();
-            currentTask.setRecurrenceInterval(interval);
-            currentTask.setRecurrenceUnit(unit);
-            currentTask.setStartDate(startDate.getTimeInMillis());
-            currentTask.setEndDate(endDate.getTimeInMillis());
-        }
+        // Set execution time
+        String executionTimeStr = String.format("%02d:%02d", 
+            executionTime.get(Calendar.HOUR_OF_DAY), 
+            executionTime.get(Calendar.MINUTE));
+        currentTask.setExecutionTime(executionTimeStr);
         
         // Recalculate XP
         currentTask.calculateXpValue();
         
+        // Recalculate finish date based on new execution time
+        recalculateFinishDate();
+        
         // Save task
         taskViewModel.updateTask(currentTask).observe(getViewLifecycleOwner(), success -> {
             if (success != null && success) {
-                Toast.makeText(requireContext(), "Zadatak je uspešno ažuriran!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Zadatak je uspešno izmenjen!", Toast.LENGTH_SHORT).show();
                 requireActivity().onBackPressed();
             } else {
-                Toast.makeText(requireContext(), "Greška pri ažuriranju zadatka", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Greška pri čuvanju zadatka", Toast.LENGTH_SHORT).show();
             }
         });
     }
     
-    private boolean validateInput() {
-        if (editTextTaskName.getText().toString().trim().isEmpty()) {
-            Toast.makeText(requireContext(), "Unesite naziv zadatka", Toast.LENGTH_SHORT).show();
-            return false;
+    private void recalculateFinishDate() {
+        if (currentTask == null) return;
+        
+        // Parse execution time
+        String executionTimeStr = currentTask.getExecutionTime();
+        if (executionTimeStr == null || executionTimeStr.isEmpty()) {
+            executionTimeStr = "00:00";
         }
         
-        if (checkBoxRecurring.isChecked()) {
-            if (editTextInterval.getText().toString().trim().isEmpty()) {
-                Toast.makeText(requireContext(), "Unesite interval ponavljanja", Toast.LENGTH_SHORT).show();
-                return false;
-            }
-            
-            try {
-                int interval = Integer.parseInt(editTextInterval.getText().toString());
-                if (interval < 1) {
-                    Toast.makeText(requireContext(), "Interval mora biti veći od 0", Toast.LENGTH_SHORT).show();
-                    return false;
-                }
-            } catch (NumberFormatException e) {
-                Toast.makeText(requireContext(), "Unesite validan broj za interval", Toast.LENGTH_SHORT).show();
-                return false;
-            }
-            
-            if (startDate.getTimeInMillis() >= endDate.getTimeInMillis()) {
-                Toast.makeText(requireContext(), "Datum završetka mora biti posle datuma početka", Toast.LENGTH_SHORT).show();
-                return false;
-            }
-        }
+        String[] timeParts = executionTimeStr.split(":");
+        int hour = Integer.parseInt(timeParts[0]);
+        int minute = Integer.parseInt(timeParts[1]);
         
-        return true;
-    }
-    
-    private int getSelectedDifficulty() {
-        int selectedId = radioGroupDifficulty.getCheckedRadioButtonId();
-        if (selectedId == R.id.radioVeryEasy) return 1;
-        if (selectedId == R.id.radioEasy) return 2;
-        if (selectedId == R.id.radioHard) return 3;
-        if (selectedId == R.id.radioExtreme) return 4;
-        return 1;
-    }
-    
-    private int getSelectedPriority() {
-        int selectedId = radioGroupPriority.getCheckedRadioButtonId();
-        if (selectedId == R.id.radioNormal) return 1;
-        if (selectedId == R.id.radioImportant) return 2;
-        if (selectedId == R.id.radioVeryImportant) return 3;
-        if (selectedId == R.id.radioSpecial) return 4;
-        return 1;
+        if (!currentTask.isRecurring()) {
+            // For one-time tasks: finishDate = original finish date with new execution time
+            Calendar originalFinishDate = Calendar.getInstance();
+            originalFinishDate.setTimeInMillis(currentTask.getFinishDate());
+            
+            // Set the execution time on the original finish date
+            Calendar newFinishDate = Calendar.getInstance();
+            newFinishDate.set(originalFinishDate.get(Calendar.YEAR), 
+                            originalFinishDate.get(Calendar.MONTH), 
+                            originalFinishDate.get(Calendar.DAY_OF_MONTH), 
+                            hour, minute, 0);
+            newFinishDate.set(Calendar.MILLISECOND, 0);
+            
+            currentTask.setFinishDate(newFinishDate.getTimeInMillis());
+            
+            Log.d("EditTaskFragment", "One-time task finish date recalculated: " + 
+                new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm").format(newFinishDate.getTime()));
+        } else {
+            // For recurring tasks: finishDate = startDate + execution time + 3 days
+            Calendar startDateCalendar = Calendar.getInstance();
+            startDateCalendar.setTimeInMillis(currentTask.getStartDate());
+            
+            // Set execution time on start date
+            Calendar executionDateTime = Calendar.getInstance();
+            executionDateTime.set(startDateCalendar.get(Calendar.YEAR), 
+                                startDateCalendar.get(Calendar.MONTH), 
+                                startDateCalendar.get(Calendar.DAY_OF_MONTH), 
+                                hour, minute, 0);
+            executionDateTime.set(Calendar.MILLISECOND, 0);
+            
+            // Add 3 days for grace period
+            executionDateTime.add(Calendar.DAY_OF_MONTH, 3);
+            
+            currentTask.setFinishDate(executionDateTime.getTimeInMillis());
+            
+            Log.d("EditTaskFragment", "Recurring task finish date recalculated: " + 
+                new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm").format(executionDateTime.getTime()));
+        }
     }
 }

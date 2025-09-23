@@ -30,25 +30,119 @@ public class TaskStatusValidator {
             return new ValidationResult(false, "Zadatak mora imati datum završetka da bi bio označen kao urađen");
         }
         
-        // Check if finish date has passed
+        // Check if current time is within task execution window
         long currentTime = System.currentTimeMillis();
-        if (task.getFinishDate() > currentTime) {
-            android.util.Log.d("TaskStatusValidator", "Task " + task.getName() + " finishDate in future: " + 
-                task.getFinishDate() + " > " + currentTime + " (diff: " + (task.getFinishDate() - currentTime) + "ms)");
-            return new ValidationResult(false, "Ne mogu se označiti kao urađeni zadaci zakazani u budućnosti");
-        }
         
-        android.util.Log.d("TaskStatusValidator", "Task " + task.getName() + " can be completed. finishDate: " + task.getFinishDate() + ", currentTime: " + currentTime);
-        
-        // Check if task is within 3 days window
-        long daysDifference = (currentTime - task.getFinishDate()) / MILLIS_PER_DAY;
-        if (daysDifference > MAX_DAYS_BACK) {
-            android.util.Log.d("TaskStatusValidator", "Task " + task.getName() + " too old: " + daysDifference + " days");
-            return new ValidationResult(false, "Zadatak se može označiti samo do 3 dana unazad");
+        if (!task.isRecurring()) {
+            // For one-time tasks: can complete from finishDate to finishDate + 3 days
+            // But also consider executionTime - task is active from executionTime on finishDate
+            long taskStartTime = getTaskExecutionStartTime(task);
+            long taskEndTime = getTaskExecutionEndTime(task);
+            
+            if (currentTime < taskStartTime) {
+                android.util.Log.d("TaskStatusValidator", "One-time task " + task.getName() + " not yet due: " + 
+                    taskStartTime + " > " + currentTime);
+                return new ValidationResult(false, "Zadatak se može označiti tek kada dođe vreme za izvršenje");
+            }
+            
+            if (currentTime > taskEndTime) {
+                android.util.Log.d("TaskStatusValidator", "One-time task " + task.getName() + " too old: " + 
+                    currentTime + " > " + taskEndTime);
+                return new ValidationResult(false, "Zadatak se može označiti samo do 3 dana nakon isteka");
+            }
+        } else {
+            // For recurring tasks: can complete from startDate to startDate + 3 days
+            // But also consider executionTime - task is active from executionTime on startDate
+            long taskStartTime = getTaskExecutionStartTime(task);
+            long taskEndTime = getTaskExecutionEndTime(task);
+            
+            if (currentTime < taskStartTime) {
+                android.util.Log.d("TaskStatusValidator", "Recurring task " + task.getName() + " not yet started: " + 
+                    taskStartTime + " > " + currentTime);
+                return new ValidationResult(false, "Zadatak se može označiti tek kada počne");
+            }
+            
+            if (currentTime > taskEndTime) {
+                android.util.Log.d("TaskStatusValidator", "Recurring task " + task.getName() + " too old: " + 
+                    currentTime + " > " + taskEndTime);
+                return new ValidationResult(false, "Zadatak se može označiti samo do 3 dana nakon početka");
+            }
         }
         
         android.util.Log.d("TaskStatusValidator", "Task " + task.getName() + " can be completed!");
         return new ValidationResult(true, "Zadatak može biti označen kao urađen");
+    }
+    
+    /**
+     * Checks if a task can be edited
+     */
+    public static ValidationResult canEditTask(Task task) {
+        if (task == null) {
+            return new ValidationResult(false, "Zadatak ne postoji");
+        }
+        
+        // Cannot edit completed, incomplete, or cancelled tasks
+        if (task.getStatus() == TaskStatus.COMPLETED || 
+            task.getStatus() == TaskStatus.INCOMPLETE || 
+            task.getStatus() == TaskStatus.CANCELLED) {
+            return new ValidationResult(false, "Ne mogu se menjati vremenski završeni, neurađeni ili odrađeni zadaci");
+        }
+        
+        // For recurring tasks, only future occurrences can be edited
+        if (task.isRecurring()) {
+            long currentTime = System.currentTimeMillis();
+            long taskStartTime = getTaskExecutionStartTime(task);
+            
+            if (currentTime > taskStartTime) {
+                return new ValidationResult(false, "Samo buduća ponavljanja mogu da se izmene");
+            }
+        }
+        
+        return new ValidationResult(true, "Zadatak može biti izmenjen");
+    }
+    
+    /**
+     * Gets the actual start time considering executionTime
+     */
+    public static long getTaskExecutionStartTime(Task task) {
+        long baseDate;
+        if (!task.isRecurring()) {
+            baseDate = task.getFinishDate();
+        } else {
+            baseDate = task.getStartDate();
+        }
+        
+        // Parse executionTime (format: "HH:MM")
+        String executionTime = task.getExecutionTime();
+        if (executionTime == null || executionTime.isEmpty()) {
+            return baseDate;
+        }
+        
+        try {
+            String[] timeParts = executionTime.split(":");
+            int hour = Integer.parseInt(timeParts[0]);
+            int minute = Integer.parseInt(timeParts[1]);
+            
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTimeInMillis(baseDate);
+            calendar.set(Calendar.HOUR_OF_DAY, hour);
+            calendar.set(Calendar.MINUTE, minute);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+            
+            return calendar.getTimeInMillis();
+        } catch (Exception e) {
+            android.util.Log.e("TaskStatusValidator", "Error parsing executionTime: " + executionTime, e);
+            return baseDate;
+        }
+    }
+    
+    /**
+     * Gets the actual end time (startTime + 3 days)
+     */
+    private static long getTaskExecutionEndTime(Task task) {
+        long startTime = getTaskExecutionStartTime(task);
+        return startTime + (MAX_DAYS_BACK * MILLIS_PER_DAY);
     }
     
     /**
@@ -149,7 +243,8 @@ public class TaskStatusValidator {
                 if (canMarkAsCancelled(task).isValid()) {
                     options.canCancel = true;
                 }
-                if (canMarkAsPaused(task).isValid()) {
+                // Only recurring tasks can be paused
+                if (task.isRecurring() && canMarkAsPaused(task).isValid()) {
                     options.canPause = true;
                     android.util.Log.d("TaskStatusValidator", "Task " + task.getName() + " can be paused (isRecurring: " + task.isRecurring() + ")");
                 } else {

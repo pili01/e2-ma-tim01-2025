@@ -19,185 +19,160 @@
             android:textStyle="bold"
             android:layout_marginBottom="16dp" />
 
-        <!-- Task Description -->
+        <!-- Description -->
         <TextView
+            android:id="@+id/textViewDescription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Opis:"
+            android:text="Opis zadatka"
+            android:textSize="16sp"
+            android:layout_marginBottom="16dp" />
+
+        <!-- Difficulty -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Težina:"
             android:textSize="16sp"
             android:textStyle="bold"
             android:layout_marginBottom="4dp" />
 
         <TextView
-            android:id="@+id/textViewTaskDescription"
-            android:layout_width="match_parent"
+            android:id="@+id/textViewDifficulty"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Opis zadatka"
-            android:textSize="14sp"
+            android:text="Veoma lak (1 XP)"
+            android:textSize="16sp"
             android:layout_marginBottom="16dp" />
 
-        <!-- Task Details -->
+        <!-- Priority -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Važnost:"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/textViewPriority"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Normalan (1 XP)"
+            android:textSize="16sp"
+            android:layout_marginBottom="16dp" />
+
+        <!-- Status -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Status:"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/textViewStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Aktivan"
+            android:textSize="16sp"
+            android:layout_marginBottom="16dp" />
+
+        <!-- Created At -->
+        <TextView
+            android:id="@+id/textViewCreatedAt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Kreiran: 21.10.2024 10:30"
+            android:textSize="14sp"
+            android:layout_marginBottom="8dp" />
+
+        <!-- Finish Date -->
+        <TextView
+            android:id="@+id/textViewFinishDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rok: 25.10.2024 14:30"
+            android:textSize="14sp"
+            android:layout_marginBottom="8dp" />
+
+        <!-- Execution Time -->
+        <TextView
+            android:id="@+id/textViewExecutionTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Vreme izvršenja: 14:30"
+            android:textSize="14sp"
+            android:layout_marginBottom="8dp" />
+
+        <!-- XP Value -->
+        <TextView
+            android:id="@+id/textViewXpValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="XP: 5"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="24dp" />
+
+        <!-- Action Buttons -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_marginBottom="16dp">
-
-            <TextView
-                android:id="@+id/textViewTaskCategory"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Kategorija:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskDifficulty"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Težina:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskPriority"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Prioritet:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Status:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskXpValue"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="XP vrednost:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskRecurring"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tip:"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/textViewTaskCreatedAt"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Kreiran:"
-                android:textSize="14sp"
-                android:layout_marginBottom="16dp" />
-
-        </LinearLayout>
-
-        <!-- Status Change Buttons -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Promena statusa:"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
+            android:layout_marginTop="16dp">
 
             <Button
-                android:id="@+id/buttonMarkCompleted"
-                android:layout_width="0dp"
+                android:id="@+id/buttonComplete"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Završen"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="#4CAF50" />
+                android:text="Završi zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@color/design_default_color_primary" />
 
             <Button
-                android:id="@+id/buttonMarkCancelled"
-                android:layout_width="0dp"
+                android:id="@+id/buttonCancel"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Otkazan"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="#F44336" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
+                android:text="Otkaži zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@android:color/holo_red_dark" />
 
             <Button
-                android:id="@+id/buttonMarkPaused"
-                android:layout_width="0dp"
+                android:id="@+id/buttonPause"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Pauziran"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="#FF9800" />
+                android:text="Pauziraj zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@android:color/holo_orange_dark" />
 
             <Button
-                android:id="@+id/buttonMarkActive"
-                android:layout_width="0dp"
+                android:id="@+id/buttonActive"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Aktivan"
-                android:layout_marginStart="4dp"
-                android:backgroundTint="#2196F3" />
-
-        </LinearLayout>
-
-        <!-- Action Buttons -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Akcije:"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+                android:text="Aktiviraj zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@android:color/holo_green_dark" />
 
             <Button
-                android:id="@+id/buttonEditTask"
-                android:layout_width="0dp"
+                android:id="@+id/buttonEdit"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Izmeni"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="#9C27B0" />
+                android:text="Izmeni zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@android:color/holo_blue_dark" />
 
             <Button
-                android:id="@+id/buttonDeleteTask"
-                android:layout_width="0dp"
+                android:id="@+id/buttonDelete"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Obriši"
-                android:layout_marginStart="4dp"
-                android:backgroundTint="#F44336" />
+                android:text="Obriši zadatak"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@android:color/holo_red_dark" />
 
         </LinearLayout>
 
     </LinearLayout>
 
 </ScrollView>
-

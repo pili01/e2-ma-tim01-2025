@@ -18,15 +18,12 @@ import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
-import com.example.habittrackerrpg.utils.TaskStatusValidator;
-import com.example.habittrackerrpg.utils.XpManager;
-import androidx.appcompat.app.AlertDialog;
-
-import dagger.hilt.android.AndroidEntryPoint;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+
+import dagger.hilt.android.AndroidEntryPoint;
 
 @AndroidEntryPoint
 public class TaskDetailFragment extends Fragment {
@@ -35,26 +32,23 @@ public class TaskDetailFragment extends Fragment {
     
     private TaskViewModel taskViewModel;
     private Task currentTask;
-    private int taskId;
     
-    // Views
     private TextView textViewTaskName;
-    private TextView textViewTaskDescription;
-    private TextView textViewTaskCategory;
-    private TextView textViewTaskDifficulty;
-    private TextView textViewTaskPriority;
-    private TextView textViewTaskStatus;
-    private TextView textViewTaskCreatedAt;
-    private TextView textViewTaskXpValue;
-    private TextView textViewTaskRecurring;
+    private TextView textViewDescription;
+    private TextView textViewDifficulty;
+    private TextView textViewPriority;
+    private TextView textViewStatus;
+    private TextView textViewCreatedAt;
+    private TextView textViewFinishDate;
+    private TextView textViewExecutionTime;
+    private TextView textViewXpValue;
     
-    // Buttons
-    private Button buttonMarkCompleted;
-    private Button buttonMarkCancelled;
-    private Button buttonMarkPaused;
-    private Button buttonMarkActive;
-    private Button buttonEditTask;
-    private Button buttonDeleteTask;
+    private Button buttonComplete;
+    private Button buttonCancel;
+    private Button buttonPause;
+    private Button buttonActive;
+    private Button buttonEdit;
+    private Button buttonDelete;
     
     public static TaskDetailFragment newInstance(int taskId) {
         TaskDetailFragment fragment = new TaskDetailFragment();
@@ -62,14 +56,6 @@ public class TaskDetailFragment extends Fragment {
         args.putInt(ARG_TASK_ID, taskId);
         fragment.setArguments(args);
         return fragment;
-    }
-    
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (getArguments() != null) {
-            taskId = getArguments().getInt(ARG_TASK_ID);
-        }
     }
     
     @Nullable
@@ -88,99 +74,264 @@ public class TaskDetailFragment extends Fragment {
         // Initialize views
         initViews(view);
         
+        // Load task
+        loadTask();
+        
         // Setup buttons
         setupButtons();
-        
-        // Load task details
-        loadTaskDetails();
     }
     
     private void initViews(View view) {
         textViewTaskName = view.findViewById(R.id.textViewTaskName);
-        textViewTaskDescription = view.findViewById(R.id.textViewTaskDescription);
-        textViewTaskCategory = view.findViewById(R.id.textViewTaskCategory);
-        textViewTaskDifficulty = view.findViewById(R.id.textViewTaskDifficulty);
-        textViewTaskPriority = view.findViewById(R.id.textViewTaskPriority);
-        textViewTaskStatus = view.findViewById(R.id.textViewTaskStatus);
-        textViewTaskCreatedAt = view.findViewById(R.id.textViewTaskCreatedAt);
-        textViewTaskXpValue = view.findViewById(R.id.textViewTaskXpValue);
-        textViewTaskRecurring = view.findViewById(R.id.textViewTaskRecurring);
+        textViewDescription = view.findViewById(R.id.textViewDescription);
+        textViewDifficulty = view.findViewById(R.id.textViewDifficulty);
+        textViewPriority = view.findViewById(R.id.textViewPriority);
+        textViewStatus = view.findViewById(R.id.textViewStatus);
+        textViewCreatedAt = view.findViewById(R.id.textViewCreatedAt);
+        textViewFinishDate = view.findViewById(R.id.textViewFinishDate);
+        textViewExecutionTime = view.findViewById(R.id.textViewExecutionTime);
+        textViewXpValue = view.findViewById(R.id.textViewXpValue);
         
-        buttonMarkCompleted = view.findViewById(R.id.buttonMarkCompleted);
-        buttonMarkCancelled = view.findViewById(R.id.buttonMarkCancelled);
-        buttonMarkPaused = view.findViewById(R.id.buttonMarkPaused);
-        buttonMarkActive = view.findViewById(R.id.buttonMarkActive);
-        buttonEditTask = view.findViewById(R.id.buttonEditTask);
-        buttonDeleteTask = view.findViewById(R.id.buttonDeleteTask);
+        buttonComplete = view.findViewById(R.id.buttonComplete);
+        buttonCancel = view.findViewById(R.id.buttonCancel);
+        buttonPause = view.findViewById(R.id.buttonPause);
+        buttonActive = view.findViewById(R.id.buttonActive);
+        buttonEdit = view.findViewById(R.id.buttonEdit);
+        buttonDelete = view.findViewById(R.id.buttonDelete);
+    }
+    
+    private void loadTask() {
+        Bundle args = getArguments();
+        if (args != null) {
+            int taskId = args.getInt(ARG_TASK_ID);
+            
+            taskViewModel.getTaskById(taskId).observe(getViewLifecycleOwner(), task -> {
+                if (task != null) {
+                    currentTask = task;
+                    updateUI();
+                } else {
+                    Toast.makeText(requireContext(), "Zadatak nije pronađen", Toast.LENGTH_SHORT).show();
+                    requireActivity().onBackPressed();
+                }
+            });
+        }
+    }
+    
+    private void updateUI() {
+        if (currentTask == null) return;
+        
+        // Set basic info
+        textViewTaskName.setText(currentTask.getName());
+        
+        if (currentTask.getDescription() != null && !currentTask.getDescription().isEmpty()) {
+            textViewDescription.setText(currentTask.getDescription());
+            textViewDescription.setVisibility(View.VISIBLE);
+        } else {
+            textViewDescription.setVisibility(View.GONE);
+        }
+        
+        // Set difficulty
+        textViewDifficulty.setText(getDifficultyText(currentTask.getDifficulty()));
+        textViewDifficulty.setTextColor(getDifficultyColor(currentTask.getDifficulty()));
+        
+        // Set priority
+        textViewPriority.setText(getPriorityText(currentTask.getPriority()));
+        textViewPriority.setTextColor(getPriorityColor(currentTask.getPriority()));
+        
+        // Set status
+        textViewStatus.setText(getStatusText(currentTask.getStatus()));
+        textViewStatus.setTextColor(getStatusColor(currentTask.getStatus()));
+        
+        // Set dates
+        SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault());
+        textViewCreatedAt.setText("Kreiran: " + sdf.format(new Date(currentTask.getCreatedAt())));
+        
+        if (currentTask.isRecurring()) {
+            textViewFinishDate.setText("Početak: " + sdf.format(new Date(currentTask.getStartDate())));
+        } else {
+            textViewFinishDate.setText("Rok: " + sdf.format(new Date(currentTask.getFinishDate())));
+        }
+        
+        // Set execution time
+        textViewExecutionTime.setText("Vreme izvršenja: " + currentTask.getExecutionTime());
+        
+        // Set XP value
+        textViewXpValue.setText("XP: " + currentTask.getActualXpValue());
+        
+        // Setup buttons
+        setupStatusButtons();
     }
     
     private void setupButtons() {
-        buttonMarkCompleted.setOnClickListener(v -> changeTaskStatus(TaskStatus.COMPLETED));
-        buttonMarkCancelled.setOnClickListener(v -> changeTaskStatus(TaskStatus.CANCELLED));
-        buttonMarkPaused.setOnClickListener(v -> changeTaskStatus(TaskStatus.PAUSED));
-        buttonMarkActive.setOnClickListener(v -> changeTaskStatus(TaskStatus.ACTIVE));
-        
-        buttonEditTask.setOnClickListener(v -> {
-            if (currentTask != null && canEditTask(currentTask)) {
-                EditTaskFragment editFragment = EditTaskFragment.newInstance(currentTask.getId());
-                requireActivity().getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.fragmentContainer, editFragment)
-                    .addToBackStack(null)
-                    .commit();
-            } else {
-                Toast.makeText(requireContext(), "Zadatak se ne može menjati", Toast.LENGTH_SHORT).show();
-            }
-        });
-        
-        buttonDeleteTask.setOnClickListener(v -> {
-            if (currentTask != null && canDeleteTask(currentTask)) {
-                showDeleteConfirmationDialog();
-            } else {
-                Toast.makeText(requireContext(), "Zadatak se ne može brisati", Toast.LENGTH_SHORT).show();
-            }
-        });
+        buttonComplete.setOnClickListener(v -> completeTask());
+        buttonCancel.setOnClickListener(v -> cancelTask());
+        buttonPause.setOnClickListener(v -> pauseTask());
+        buttonActive.setOnClickListener(v -> activateTask());
+        buttonEdit.setOnClickListener(v -> editTask());
+        buttonDelete.setOnClickListener(v -> deleteTask());
     }
     
-    private void loadTaskDetails() {
-        // Get task by ID
-        taskViewModel.getTaskById(taskId).observe(getViewLifecycleOwner(), task -> {
-            if (task != null) {
-                currentTask = task;
-                updateTaskDetails();
-            } else {
-                Toast.makeText(requireContext(), "Zadatak nije pronađen", Toast.LENGTH_SHORT).show();
-                requireActivity().onBackPressed();
-            }
-        });
-    }
-    
-    private void updateTaskDetails() {
+    private void setupStatusButtons() {
         if (currentTask == null) return;
         
-        textViewTaskName.setText(currentTask.getName());
-        textViewTaskDescription.setText(currentTask.getDescription() != null ? 
-            currentTask.getDescription() : "Nema opisa");
-        textViewTaskCategory.setText("Kategorija ID: " + currentTask.getCategoryId());
-        textViewTaskDifficulty.setText("Težina: " + currentTask.getDifficultyText());
-        textViewTaskPriority.setText("Prioritet: " + currentTask.getPriorityText());
-        textViewTaskStatus.setText("Status: " + getStatusText(currentTask.getStatus()));
-        textViewTaskXpValue.setText("XP vrednost: " + currentTask.getXpValue());
+        // Import TaskStatusValidator
+        com.example.habittrackerrpg.utils.TaskStatusValidator.StatusChangeOptions options = 
+            com.example.habittrackerrpg.utils.TaskStatusValidator.getAvailableStatusChanges(currentTask);
         
-        // Format creation date
-        SimpleDateFormat sdf = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault());
-        textViewTaskCreatedAt.setText("Kreiran: " + sdf.format(new Date(currentTask.getCreatedAt())));
+        // Show/hide buttons based on available options
+        buttonComplete.setVisibility(options.canComplete ? View.VISIBLE : View.GONE);
+        buttonCancel.setVisibility(options.canCancel ? View.VISIBLE : View.GONE);
+        buttonPause.setVisibility(options.canPause ? View.VISIBLE : View.GONE);
+        buttonActive.setVisibility(options.canActivate ? View.VISIBLE : View.GONE);
         
-        // Show recurring info
-        if (currentTask.isRecurring()) {
-            textViewTaskRecurring.setText("Ponavljajući: " + currentTask.getRecurrenceInterval() + 
-                " " + currentTask.getRecurrenceUnit());
-        } else {
-            textViewTaskRecurring.setText("Jednokratni zadatak");
+        // Check if task can be edited
+        com.example.habittrackerrpg.utils.TaskStatusValidator.ValidationResult editResult = 
+            com.example.habittrackerrpg.utils.TaskStatusValidator.canEditTask(currentTask);
+        buttonEdit.setVisibility(editResult.isValid() ? View.VISIBLE : View.GONE);
+        
+        // Check if task can be deleted (not completed, incomplete, or cancelled)
+        boolean canDelete = currentTask.getStatus() != com.example.habittrackerrpg.enums.TaskStatus.COMPLETED &&
+                          currentTask.getStatus() != com.example.habittrackerrpg.enums.TaskStatus.INCOMPLETE &&
+                          currentTask.getStatus() != com.example.habittrackerrpg.enums.TaskStatus.CANCELLED;
+        buttonDelete.setVisibility(canDelete ? View.VISIBLE : View.GONE);
+    }
+    
+    private void completeTask() {
+        if (currentTask == null) return;
+        
+        taskViewModel.completeTask(currentTask).observe(getViewLifecycleOwner(), success -> {
+            if (success != null && success) {
+                Toast.makeText(requireContext(), "Zadatak označen kao završen!", Toast.LENGTH_SHORT).show();
+                updateUI();
+            } else {
+                Toast.makeText(requireContext(), "Greška pri označavanju zadatka", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    
+    private void cancelTask() {
+        if (currentTask == null) return;
+        
+        taskViewModel.cancelTask(currentTask).observe(getViewLifecycleOwner(), success -> {
+            if (success != null && success) {
+                Toast.makeText(requireContext(), "Zadatak otkazan!", Toast.LENGTH_SHORT).show();
+                updateUI();
+            } else {
+                Toast.makeText(requireContext(), "Greška pri otkazivanju zadatka", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    
+    private void pauseTask() {
+        if (currentTask == null) return;
+        
+        // Calculate remaining time until finishDate
+        long currentTime = System.currentTimeMillis();
+        long remainingTime = currentTask.getFinishDate() - currentTime;
+        
+        // If remaining time is negative, set to 0
+        if (remainingTime < 0) {
+            remainingTime = 0;
         }
         
-        // Update button visibility based on current status
-        updateButtonVisibility();
+        Log.d("TaskDetailFragment", "Pausing task with remaining time: " + remainingTime + " ms");
+        
+        taskViewModel.pauseTask(currentTask, remainingTime).observe(getViewLifecycleOwner(), success -> {
+            if (success != null && success) {
+                Toast.makeText(requireContext(), "Zadatak pauziran!", Toast.LENGTH_SHORT).show();
+                updateUI();
+            } else {
+                Toast.makeText(requireContext(), "Greška pri pauziranju zadatka", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    
+    private void activateTask() {
+        if (currentTask == null) return;
+        
+        taskViewModel.activateTask(currentTask).observe(getViewLifecycleOwner(), success -> {
+            if (success != null && success) {
+                Toast.makeText(requireContext(), "Zadatak aktiviran!", Toast.LENGTH_SHORT).show();
+                updateUI();
+            } else {
+                Toast.makeText(requireContext(), "Greška pri aktiviranju zadatka", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    
+    private void editTask() {
+        if (currentTask == null) return;
+        
+        // Navigate to EditTaskFragment
+        EditTaskFragment editFragment = EditTaskFragment.newInstance(currentTask.getId());
+        requireActivity().getSupportFragmentManager()
+            .beginTransaction()
+            .replace(R.id.fragmentContainer, editFragment)
+            .addToBackStack(null)
+            .commit();
+    }
+    
+    private void deleteTask() {
+        if (currentTask == null) return;
+        
+        // Show confirmation dialog
+        new android.app.AlertDialog.Builder(requireContext())
+            .setTitle("Brisanje zadatka")
+            .setMessage("Da li ste sigurni da želite da obrišete zadatak \"" + currentTask.getName() + "\"?")
+            .setPositiveButton("Obriši", (dialog, which) -> {
+                // Delete task
+                taskViewModel.deleteTask(currentTask).observe(getViewLifecycleOwner(), success -> {
+                    if (success != null && success) {
+                        Toast.makeText(requireContext(), "Zadatak je uspešno obrisan!", Toast.LENGTH_SHORT).show();
+                        requireActivity().onBackPressed(); // Go back to previous screen
+                    } else {
+                        Toast.makeText(requireContext(), "Greška pri brisanju zadatka", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            })
+            .setNegativeButton("Otkaži", null)
+            .show();
+    }
+    
+    // Helper methods for text and colors
+    private String getDifficultyText(int difficulty) {
+        switch (difficulty) {
+            case 1: return "Veoma lak (1 XP)";
+            case 2: return "Lak (3 XP)";
+            case 3: return "Težak (7 XP)";
+            case 4: return "Ekstremno težak (20 XP)";
+            default: return "Nepoznato";
+        }
+    }
+    
+    private int getDifficultyColor(int difficulty) {
+        switch (difficulty) {
+            case 1: return 0xFF4CAF50; // Green
+            case 2: return 0xFFFFEB3B; // Yellow
+            case 3: return 0xFFFF9800; // Orange
+            case 4: return 0xFFF44336; // Red
+            default: return 0xFF9E9E9E; // Gray
+        }
+    }
+    
+    private String getPriorityText(int priority) {
+        switch (priority) {
+            case 1: return "Normalan (1 XP)";
+            case 2: return "Važan (3 XP)";
+            case 3: return "Ekstremno važan (10 XP)";
+            case 4: return "Specijalan (100 XP)";
+            default: return "Nepoznato";
+        }
+    }
+    
+    private int getPriorityColor(int priority) {
+        switch (priority) {
+            case 1: return 0xFF9E9E9E; // Gray
+            case 2: return 0xFF2196F3; // Blue
+            case 3: return 0xFF9C27B0; // Purple
+            case 4: return 0xFFF44336; // Red
+            default: return 0xFF9E9E9E; // Gray
+        }
     }
     
     private String getStatusText(TaskStatus status) {
@@ -189,126 +340,19 @@ public class TaskDetailFragment extends Fragment {
             case COMPLETED: return "Završen";
             case CANCELLED: return "Otkazan";
             case PAUSED: return "Pauziran";
-            case INCOMPLETE: return "Nezavršen";
+            case INCOMPLETE: return "Neurađen";
             default: return "Nepoznato";
         }
     }
     
-    private void updateButtonVisibility() {
-        TaskStatus currentStatus = currentTask.getStatus();
-        
-        // Get available status changes
-        TaskStatusValidator.StatusChangeOptions options = 
-            TaskStatusValidator.getAvailableStatusChanges(currentTask);
-        
-        // Show/hide buttons based on available options
-        buttonMarkCompleted.setVisibility(options.canComplete ? View.VISIBLE : View.GONE);
-        buttonMarkCancelled.setVisibility(options.canCancel ? View.VISIBLE : View.GONE);
-        buttonMarkPaused.setVisibility(options.canPause ? View.VISIBLE : View.GONE);
-        buttonMarkActive.setVisibility(options.canActivate ? View.VISIBLE : View.GONE);
-        
-        // Update button texts based on current status
-        if (currentTask.getStatus() == TaskStatus.PAUSED) {
-            buttonMarkActive.setText("Aktiviraj zadatak");
-        } else {
-            buttonMarkActive.setText("Označi kao aktivan");
+    private int getStatusColor(TaskStatus status) {
+        switch (status) {
+            case ACTIVE: return 0xFF4CAF50; // Green
+            case COMPLETED: return 0xFF2196F3; // Blue
+            case CANCELLED: return 0xFFF44336; // Red
+            case PAUSED: return 0xFFFF9800; // Orange
+            case INCOMPLETE: return 0xFF9E9E9E; // Gray
+            default: return 0xFF9E9E9E; // Gray
         }
-    }
-    
-    private void changeTaskStatus(TaskStatus newStatus) {
-        if (currentTask == null) return;
-        
-        // Validate status change
-        TaskStatusValidator.ValidationResult validation = validateStatusChange(newStatus);
-        if (!validation.isValid()) {
-            Toast.makeText(requireContext(), validation.getMessage(), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        // Handle XP for completed tasks
-        if (newStatus == TaskStatus.COMPLETED) {
-            boolean xpAwarded = XpManager.awardXpForTask(requireContext(), currentTask);
-            if (xpAwarded) {
-                int xpGained = currentTask.getXpValue();
-                Toast.makeText(requireContext(), 
-                    "Zadatak označen kao urađen! Osvojili ste " + xpGained + " XP!", 
-                    Toast.LENGTH_LONG).show();
-            }
-        } else if (currentTask.getStatus() == TaskStatus.COMPLETED && newStatus != TaskStatus.COMPLETED) {
-            // Remove XP if uncompleting a task
-            XpManager.removeXpForTask(requireContext(), currentTask);
-        }
-        
-        currentTask.setStatus(newStatus);
-        
-        taskViewModel.updateTask(currentTask).observe(getViewLifecycleOwner(), success -> {
-            if (success != null && success) {
-                String statusText = getStatusText(newStatus);
-                Toast.makeText(requireContext(), "Zadatak označen kao: " + statusText, Toast.LENGTH_SHORT).show();
-                updateTaskDetails();
-            } else {
-                Toast.makeText(requireContext(), "Greška pri promeni statusa", Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-    
-    private TaskStatusValidator.ValidationResult validateStatusChange(TaskStatus newStatus) {
-        switch (newStatus) {
-            case COMPLETED:
-                return TaskStatusValidator.canMarkAsCompleted(currentTask);
-            case CANCELLED:
-                return TaskStatusValidator.canMarkAsCancelled(currentTask);
-            case PAUSED:
-                return TaskStatusValidator.canMarkAsPaused(currentTask);
-            case ACTIVE:
-                return TaskStatusValidator.canMarkAsActive(currentTask);
-            default:
-                return new TaskStatusValidator.ValidationResult(false, "Nepoznat status");
-        }
-    }
-    
-    private boolean canEditTask(Task task) {
-        // Cannot edit completed, cancelled, or incomplete tasks
-        if (task.getStatus() == TaskStatus.COMPLETED || 
-            task.getStatus() == TaskStatus.CANCELLED || 
-            task.getStatus() == TaskStatus.INCOMPLETE) {
-            return false;
-        }
-        
-        // For recurring tasks, can only edit future occurrences
-        if (task.isRecurring()) {
-            long currentTime = System.currentTimeMillis();
-            return currentTime < task.getStartDate();
-        }
-        
-        return true;
-    }
-    
-    private boolean canDeleteTask(Task task) {
-        // Cannot delete completed or incomplete tasks
-        return task.getStatus() != TaskStatus.COMPLETED && 
-               task.getStatus() != TaskStatus.INCOMPLETE;
-    }
-    
-    private void showDeleteConfirmationDialog() {
-        new AlertDialog.Builder(requireContext())
-            .setTitle("Brisanje zadatka")
-            .setMessage("Da li ste sigurni da želite da obrišete zadatak \"" + currentTask.getName() + "\"?")
-            .setPositiveButton("Obriši", (dialog, which) -> deleteTask())
-            .setNegativeButton("Otkaži", null)
-            .show();
-    }
-    
-    private void deleteTask() {
-        if (currentTask == null) return;
-        
-        taskViewModel.deleteTask(currentTask).observe(getViewLifecycleOwner(), success -> {
-            if (success != null && success) {
-                Toast.makeText(requireContext(), "Zadatak je uspešno obrisan!", Toast.LENGTH_SHORT).show();
-                requireActivity().onBackPressed();
-            } else {
-                Toast.makeText(requireContext(), "Greška pri brisanju zadatka", Toast.LENGTH_SHORT).show();
-            }
-        });
     }
 }

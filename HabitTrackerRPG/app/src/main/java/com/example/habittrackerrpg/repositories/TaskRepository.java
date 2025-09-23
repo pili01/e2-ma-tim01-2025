@@ -30,6 +30,10 @@ public class TaskRepository {
         return taskDao.getAllTasks();
     }
     
+    public List<Task> getAllTasksSync() {
+        return taskDao.getAllTasksSync();
+    }
+    
     public LiveData<Task> getTaskById(int id) {
         return taskDao.getTaskById(id);
     }
@@ -38,8 +42,8 @@ public class TaskRepository {
         return taskDao.getTaskByIdSync(id);
     }
     
-    public void insertTask(Task task) {
-        executor.execute(() -> taskDao.insertTask(task));
+    public long insertTask(Task task) {
+        return taskDao.insertTask(task);
     }
     
     public void updateTask(Task task) {
@@ -51,7 +55,24 @@ public class TaskRepository {
     }
     
     public void deleteTask(Task task) {
-        executor.execute(() -> taskDao.deleteTask(task));
+        executor.execute(() -> {
+            // If this is a recurring task, delete future occurrences
+            if (task.isRecurring()) {
+                deleteFutureRecurringTasks(task);
+            }
+            taskDao.deleteTask(task);
+        });
+    }
+    
+    public void deleteFutureRecurringTasks(Task task) {
+        // Delete all future tasks with same parentTaskId
+        if (task.getParentTaskId() != null) {
+            // This is a child task, delete all future siblings
+            taskDao.deleteFutureTasksByParentId(task.getParentTaskId(), task.getStartDate());
+        } else {
+            // This is a parent task, delete all future children
+            taskDao.deleteFutureTasksByParentId(task.getId(), task.getStartDate());
+        }
     }
     
     // Status-based operations
@@ -172,7 +193,7 @@ public class TaskRepository {
     public void pauseTask(Task task, long remainingTime) {
         executor.execute(() -> {
             task.setStatus(TaskStatus.PAUSED);
-            task.setFinishDate(System.currentTimeMillis() + remainingTime);
+            task.setRemainingTime(remainingTime);
             taskDao.updateTask(task);
         });
     }

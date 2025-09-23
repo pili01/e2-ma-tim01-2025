@@ -515,6 +515,11 @@ public class TaskViewModel extends ViewModel {
         }
     }
     
+    // Process auto-incomplete tasks
+    public LiveData<Integer> processAutoIncompleteTasks() {
+        return taskService.processAutoIncompleteTasks();
+    }
+    
     @Override
     protected void onCleared() {
         super.onCleared();

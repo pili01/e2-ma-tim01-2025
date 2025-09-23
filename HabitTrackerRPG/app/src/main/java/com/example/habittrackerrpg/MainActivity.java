@@ -47,7 +47,25 @@ public class MainActivity extends AppCompatActivity {
             loadFragment(new com.example.habittrackerrpg.fragments.TaskListFragment());
         }
         
+        // Process auto-incomplete tasks on app start
+        processAutoIncompleteTasks();
+        
         Log.d(TAG, "onCreate() završen");
+    }
+    
+    private void processAutoIncompleteTasks() {
+        Log.d(TAG, "Processing auto-incomplete tasks...");
+        
+        // Use TaskViewModel like other fragments
+        com.example.habittrackerrpg.viewmodels.TaskViewModel taskViewModel = 
+            new androidx.lifecycle.ViewModelProvider(this).get(com.example.habittrackerrpg.viewmodels.TaskViewModel.class);
+        
+        // Process auto-incomplete tasks
+        taskViewModel.processAutoIncompleteTasks().observe(this, count -> {
+            if (count != null && count > 0) {
+                Log.d(TAG, "Auto-marked " + count + " tasks as incomplete");
+            }
+        });
     }
 
     private void initViews() {

@@ -40,8 +40,8 @@ public class Task {
     @Nullable
     private String executionTime;
     private long completedAt;
+    private Integer parentTaskId; // null za jednokratne i prvo ponavljanje, ID parent taska za ostala ponavljanja
     
-
     public Task() {
         this.status = TaskStatus.ACTIVE;
         this.createdAt = System.currentTimeMillis();
@@ -101,6 +101,12 @@ public class Task {
         this.xpValue = difficultyXp + priorityXp;
     }
     
+    /**
+     * Vraća stvarni XP koji je već postavljen prilikom kreiranja zadatka
+     */
+    public int getActualXpValue() {
+        return this.xpValue; // Vraća XP koji je već postavljen prilikom kreiranja
+    }
 
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
@@ -200,5 +206,13 @@ public class Task {
     
     public void setCompletedAt(long completedAt) {
         this.completedAt = completedAt;
+    }
+    
+    public Integer getParentTaskId() {
+        return parentTaskId;
+    }
+    
+    public void setParentTaskId(Integer parentTaskId) {
+        this.parentTaskId = parentTaskId;
     }
 }

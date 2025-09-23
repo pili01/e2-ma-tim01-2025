@@ -35,13 +35,21 @@ public class DatabaseModule {
             database.execSQL("ALTER TABLE tasks ADD COLUMN completedAt INTEGER NOT NULL DEFAULT 0");
         }
     };
+    
+    static final Migration MIGRATION_6_7 = new Migration(6, 7) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE tasks ADD COLUMN parentTaskId INTEGER");
+        }
+    };
 
     @Provides
     @Singleton
     public AppDatabase provideDatabase(Application app) {
-        return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker.db")
-                .addMigrations(MIGRATION_3_4, MIGRATION_5_6)
+        return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker_v2.db")
+                .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7)
                 .fallbackToDestructiveMigration()  //KAD MIGRACIJA NE USPIJE BRISI BAZU I KRIRAJ NOVU
+                .allowMainThreadQueries() // Za debug
                 .build();
     }
 

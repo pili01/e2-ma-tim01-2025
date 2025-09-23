@@ -6,16 +6,23 @@ import android.util.Log;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.Task;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
 public class XpManager {
     
     private static final String TAG = "XpManager";
     
-    // XP and level - simple variables
+    // XP and level - loaded from SharedPreferences
     private static int totalXp = 0;
     private static int level = 1;
     private static int powerPoints = 40;
     
-    // Daily quotas - simple variables
+    // Daily quotas - loaded from SharedPreferences
     private static int dailyVeryEasy = 0;
     private static int dailyEasy = 0;
     private static int dailyHard = 0;
@@ -23,11 +30,14 @@ public class XpManager {
     private static int dailyImportant = 0;
     private static int dailyExtremelyImportant = 0;
     
-    // Weekly quotas - simple variables
+    // Weekly quotas - loaded from SharedPreferences
     private static int weeklyExtremelyHard = 0;
     
-    // Monthly quotas - simple variables
+    // Monthly quotas - loaded from SharedPreferences
     private static int monthlySpecial = 0;
+    
+    // Flag to track if data is loaded
+    private static boolean dataLoaded = false;
     
     // Time tracking - when quotas were last reset
     private static String lastResetDate = "";
@@ -35,26 +45,87 @@ public class XpManager {
     private static String lastResetMonth = "";
     
     /**
-     * Award XP for completed task
+     * Učitava podatke iz SharedPreferences
      */
-    public static boolean awardXpForTask(Context context, Task task) {
-        if (task == null || task.getStatus() != TaskStatus.COMPLETED) {
-            Log.e(TAG, "Task not completed");
+    private static void loadData(Context context) {
+        if (dataLoaded || context == null) return;
+        
+        android.content.SharedPreferences prefs = context.getSharedPreferences("XpManager", Context.MODE_PRIVATE);
+        
+        totalXp = prefs.getInt("totalXp", 0);
+        level = prefs.getInt("level", 1);
+        powerPoints = prefs.getInt("powerPoints", 40);
+        
+        dailyVeryEasy = prefs.getInt("dailyVeryEasy", 0);
+        dailyEasy = prefs.getInt("dailyEasy", 0);
+        dailyHard = prefs.getInt("dailyHard", 0);
+        dailyNormal = prefs.getInt("dailyNormal", 0);
+        dailyImportant = prefs.getInt("dailyImportant", 0);
+        dailyExtremelyImportant = prefs.getInt("dailyExtremelyImportant", 0);
+        
+        weeklyExtremelyHard = prefs.getInt("weeklyExtremelyHard", 0);
+        monthlySpecial = prefs.getInt("monthlySpecial", 0);
+        
+        lastResetDate = prefs.getString("lastResetDate", "");
+        lastResetWeek = prefs.getString("lastResetWeek", "");
+        lastResetMonth = prefs.getString("lastResetMonth", "");
+        
+        dataLoaded = true;
+        Log.d(TAG, "Data loaded from SharedPreferences");
+    }
+    
+    /**
+     * Čuva podatke u SharedPreferences
+     */
+    private static void saveData(Context context) {
+        if (context == null) return;
+        
+        android.content.SharedPreferences prefs = context.getSharedPreferences("XpManager", Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor editor = prefs.edit();
+        
+        editor.putInt("totalXp", totalXp);
+        editor.putInt("level", level);
+        editor.putInt("powerPoints", powerPoints);
+        
+        editor.putInt("dailyVeryEasy", dailyVeryEasy);
+        editor.putInt("dailyEasy", dailyEasy);
+        editor.putInt("dailyHard", dailyHard);
+        editor.putInt("dailyNormal", dailyNormal);
+        editor.putInt("dailyImportant", dailyImportant);
+        editor.putInt("dailyExtremelyImportant", dailyExtremelyImportant);
+        
+        editor.putInt("weeklyExtremelyHard", weeklyExtremelyHard);
+        editor.putInt("monthlySpecial", monthlySpecial);
+        
+        editor.putString("lastResetDate", lastResetDate);
+        editor.putString("lastResetWeek", lastResetWeek);
+        editor.putString("lastResetMonth", lastResetMonth);
+        
+        editor.apply();
+        Log.d(TAG, "Data saved to SharedPreferences");
+    }
+    
+    /**
+     * Award XP for created task (ACTIVE status)
+     */
+    public static boolean awardXpForTask(Context context, Task task, List<Task> existingTasks) {
+        if (task == null || task.getStatus() != TaskStatus.ACTIVE) {
+            Log.e(TAG, "Task not active");
             return false;
         }
         
-        // Check and reset quotas if needed
-        checkAndResetQuotas();
+        // Load data from SharedPreferences
+        loadData(context);
         
-        // Check quotas and get XP that can be awarded
-        int xpToAward = getAwardableXp(task);
+        // Calculate XP based on existing tasks
+        int xpToAward = getPotentialXp(task, existingTasks);
         if (xpToAward <= 0) {
             Log.e(TAG, "Quota exceeded for task: " + task.getName());
             return false;
         }
         
-        // Increment quotas
-        incrementQuotas(task);
+        // Set XP value to task
+        task.setXpValue(xpToAward);
         
         // Award XP
         totalXp = totalXp + xpToAward;
@@ -63,6 +134,10 @@ public class XpManager {
         checkLevelUp();
         
         Log.d(TAG, "Awarded " + xpToAward + " XP for task: " + task.getName());
+        
+        // Save data to SharedPreferences
+        saveData(context);
+        
         return true;
     }
     
@@ -102,7 +177,7 @@ public class XpManager {
     /**
      * Proverava da li se može dodeliti XP za težinu
      */
-    private static boolean canAwardDifficultyXp(int difficulty) {
+    public static boolean canAwardDifficultyXp(int difficulty) {
         switch (difficulty) {
             case 1: // Very easy: max 5 daily
                 return dailyVeryEasy < 5;
@@ -120,7 +195,7 @@ public class XpManager {
     /**
      * Proverava da li se može dodeliti XP za prioritet
      */
-    private static boolean canAwardPriorityXp(int priority) {
+    public static boolean canAwardPriorityXp(int priority) {
         switch (priority) {
             case 1: // Normal: max 5 daily
                 return dailyNormal < 5;
@@ -133,6 +208,151 @@ public class XpManager {
             default:
                 return true;
         }
+    }
+    
+    /**
+     * Vraća XP koji bi se mogao dodeliti za zadatak na osnovu postojećih zadataka
+     */
+    public static int getPotentialXp(Task task, List<Task> existingTasks) {
+        int difficulty = task.getDifficulty();
+        int priority = task.getPriority();
+        
+        // Brojači za svaki tip zadatka
+        int countVeryEasy = 0;      // Veoma lak
+        int countEasy = 0;          // Lak
+        int countHard = 0;          // Težak
+        int countExtremelyHard = 0; // Ekstremno težak
+        int countNormal = 0;        // Normalan
+        int countImportant = 0;     // Važan
+        int countExtremelyImportant = 0; // Ekstremno važan
+        int countSpecial = 0;       // Specijalan
+        
+        long currentTime = System.currentTimeMillis();
+        long dayStart = currentTime - (24 * 60 * 60 * 1000L); // Poslednja 24 sata
+        long weekStart = currentTime - (7 * 24 * 60 * 60 * 1000L); // Poslednja nedelja
+        long monthStart = currentTime - (30 * 24 * 60 * 60 * 1000L); // Poslednji mesec
+        
+        // Brojimo postojeće zadatke
+        for (Task existingTask : existingTasks) {
+            long createdAt = existingTask.getCreatedAt();
+            
+            // Brojimo težinu zadatka
+            switch (existingTask.getDifficulty()) {
+                case 1: // Veoma lak - dnevna kvota
+                    if (createdAt >= dayStart) countVeryEasy++;
+                    break;
+                case 2: // Lak - dnevna kvota
+                    if (createdAt >= dayStart) countEasy++;
+                    break;
+                case 3: // Težak - dnevna kvota
+                    if (createdAt >= dayStart) countHard++;
+                    break;
+                case 4: // Ekstremno težak - nedeljna kvota
+                    if (createdAt >= weekStart) countExtremelyHard++;
+                    break;
+            }
+            
+            // Brojimo prioritet zadatka
+            switch (existingTask.getPriority()) {
+                case 1: // Normalan - dnevna kvota
+                    if (createdAt >= dayStart) countNormal++;
+                    break;
+                case 2: // Važan - dnevna kvota
+                    if (createdAt >= dayStart) countImportant++;
+                    break;
+                case 3: // Ekstremno važan - dnevna kvota
+                    if (createdAt >= dayStart) countExtremelyImportant++;
+                    break;
+                case 4: // Specijalan - mesečna kvota
+                    if (createdAt >= monthStart) countSpecial++;
+                    break;
+            }
+        }
+        
+        int difficultyXp = 0;
+        int priorityXp = 0;
+        
+        // Proverava težinu na osnovu kvota
+        switch (difficulty) {
+            case 1: // Veoma lak - max 5 dnevno
+                if (countVeryEasy < 5) difficultyXp = 1;
+                break;
+            case 2: // Lak - max 5 dnevno
+                if (countEasy < 5) difficultyXp = 3;
+                break;
+            case 3: // Težak - max 2 dnevno
+                if (countHard < 2) difficultyXp = 7;
+                break;
+            case 4: // Ekstremno težak - max 1 nedeljno
+                if (countExtremelyHard < 1) difficultyXp = 20;
+                break;
+        }
+        
+        // Proverava prioritet na osnovu kvota
+        switch (priority) {
+            case 1: // Normalan - max 5 dnevno
+                if (countNormal < 5) priorityXp = 1;
+                break;
+            case 2: // Važan - max 5 dnevno
+                if (countImportant < 5) priorityXp = 3;
+                break;
+            case 3: // Ekstremno važan - max 2 dnevno
+                if (countExtremelyImportant < 2) priorityXp = 10;
+                break;
+            case 4: // Specijalan - max 1 mesečno
+                if (countSpecial < 1) priorityXp = 100;
+                break;
+        }
+        
+        Log.d(TAG, "getPotentialXp for task: " + task.getName() + 
+                   ", difficulty: " + difficulty + 
+                   ", priority: " + priority +
+                   ", countVeryEasy: " + countVeryEasy +
+                   ", countEasy: " + countEasy +
+                   ", countHard: " + countHard +
+                   ", countExtremelyHard: " + countExtremelyHard +
+                   ", countNormal: " + countNormal +
+                   ", countImportant: " + countImportant +
+                   ", countExtremelyImportant: " + countExtremelyImportant +
+                   ", countSpecial: " + countSpecial +
+                   ", difficultyXp: " + difficultyXp +
+                   ", priorityXp: " + priorityXp +
+                   ", result: " + (difficultyXp + priorityXp));
+        
+        return difficultyXp + priorityXp;
+    }
+    
+    /**
+     * Vraća XP koji bi se mogao dodeliti za zadatak bez povećavanja kvota (stara metoda)
+     */
+    public static int getPotentialXp(Task task) {
+        int difficulty = task.getDifficulty();
+        int priority = task.getPriority();
+        
+        int difficultyXp = 0;
+        int priorityXp = 0;
+        
+        // Proverava težinu
+        if (canAwardDifficultyXp(difficulty)) {
+            switch (difficulty) {
+                case 1: difficultyXp = 1; break;  // Veoma lak
+                case 2: difficultyXp = 3; break;  // Lak
+                case 3: difficultyXp = 7; break;  // Težak
+                case 4: difficultyXp = 20; break; // Ekstremno težak
+            }
+        }
+        
+        // Proverava prioritet
+        if (canAwardPriorityXp(priority)) {
+            switch (priority) {
+                case 1: priorityXp = 1; break;   // Normalan
+                case 2: priorityXp = 3; break;   // Važan
+                case 3: priorityXp = 10; break; // Ekstremno važan
+                case 4: priorityXp = 100; break; // Specijalan
+            }
+        }
+        
+        return difficultyXp + priorityXp;
     }
     
     /**
@@ -161,157 +381,23 @@ public class XpManager {
                 case 4: monthlySpecial++; break;
             }
         }
-    }
-    
-    /**
-     * Proverava level up
-     */
-    private static void checkLevelUp() {
-        int newLevel = calculateLevel(totalXp);
         
-        if (newLevel > level) {
-            level = newLevel;
-            int ppGained = calculatePpForLevel(newLevel);
-            powerPoints = powerPoints + ppGained;
-            
-            Log.d(TAG, "Level up! New level: " + newLevel + ", PP gained: " + ppGained);
-        }
-    }
-    
-    /**
-     * Računa nivo na osnovu ukupnog XP
-     */
-    private static int calculateLevel(int totalXp) {
-        if (totalXp < 200) return 1;
-        if (totalXp < 500) return 2;
-        if (totalXp < 1250) return 3;
-        return 4;
-    }
-    
-    /**
-     * Računa PP za nivo
-     */
-    private static int calculatePpForLevel(int level) {
-        switch (level) {
-            case 1: return 40;
-            case 2: return 70;
-            case 3: return 123;
-            case 4: return 200;
-            default: return 40;
-        }
-    }
-    
-    // GETTER METHODS - return variable values
-    public static int getTotalXp(Context context) {
-        return totalXp;
-    }
-    
-    public static int getLevel(Context context) {
-        return level;
-    }
-    
-    public static int getPp(Context context) {
-        return powerPoints;
-    }
-    
-    /**
-     * Uklanja XP kada se zadatak označi kao neurađen
-     */
-    public static boolean removeXpForTask(Context context, Task task) {
-        if (task == null || task.getStatus() == TaskStatus.COMPLETED) {
-            Log.e(TAG, "Ne može se ukloniti XP za urađen zadatak");
-            return false;
-        }
-        
-        int xpToRemove = task.getXpValue();
-        if (xpToRemove <= 0) {
-            Log.e(TAG, "Zadatak nema XP vrednost za uklanjanje");
-            return false;
-        }
-        
-        totalXp = Math.max(0, totalXp - xpToRemove);
-        level = calculateLevel(totalXp);
-        
-        Log.d(TAG, "Uklonjeno " + xpToRemove + " XP za zadatak: " + task.getName());
-        return true;
-    }
-    
-    /**
-     * Dobija XP potreban za sledeći nivo
-     */
-    public static int getXpNeededForNextLevel(Context context) {
-        switch (level) {
-            case 1: return 200 - totalXp;
-            case 2: return 500 - totalXp;
-            case 3: return 1250 - totalXp;
-            default: return 0; // Max level
-        }
-    }
-    
-    /**
-     * Dobija procenat napretka za trenutni nivo
-     */
-    public static float getLevelProgress(Context context) {
-        int levelStartXp, levelEndXp;
-        switch (level) {
-            case 1:
-                levelStartXp = 0;
-                levelEndXp = 200;
-                break;
-            case 2:
-                levelStartXp = 200;
-                levelEndXp = 500;
-                break;
-            case 3:
-                levelStartXp = 500;
-                levelEndXp = 1250;
-                break;
-            default:
-                return 1.0f; // Max level
-        }
-        
-        int levelXp = totalXp - levelStartXp;
-        int levelTotalXp = levelEndXp - levelStartXp;
-        
-        return (float) levelXp / levelTotalXp;
-    }
-    
-    /**
-     * Reset daily quotas (called every day)
-     */
-    public static void resetDailyQuotas() {
-        dailyVeryEasy = 0;
-        dailyEasy = 0;
-        dailyHard = 0;
-        dailyNormal = 0;
-        dailyImportant = 0;
-        dailyExtremelyImportant = 0;
-        Log.d(TAG, "Daily quotas reset");
-    }
-    
-    /**
-     * Reset weekly quotas (called every week)
-     */
-    public static void resetWeeklyQuotas() {
-        weeklyExtremelyHard = 0;
-        Log.d(TAG, "Weekly quotas reset");
-    }
-    
-    /**
-     * Reset monthly quotas (called every month)
-     */
-    public static void resetMonthlyQuotas() {
-        monthlySpecial = 0;
-        Log.d(TAG, "Monthly quotas reset");
+        Log.d(TAG, "Quotas updated - VeryEasy: " + dailyVeryEasy + 
+                   ", Easy: " + dailyEasy + 
+                   ", Hard: " + dailyHard + 
+                   ", Normal: " + dailyNormal + 
+                   ", Important: " + dailyImportant + 
+                   ", ExtremelyImportant: " + dailyExtremelyImportant);
     }
     
     /**
      * Check and reset quotas if needed based on time
      */
     private static void checkAndResetQuotas() {
-        String today = getTodayString();
-        String thisWeek = getThisWeekString();
-        String thisMonth = getThisMonthString();
+        Calendar calendar = Calendar.getInstance();
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(calendar.getTime());
+        String thisWeek = new SimpleDateFormat("yyyy-'W'ww", Locale.getDefault()).format(calendar.getTime());
+        String thisMonth = new SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(calendar.getTime());
         
         // Reset daily quotas if new day
         if (!today.equals(lastResetDate)) {
@@ -336,28 +422,82 @@ public class XpManager {
     }
     
     /**
-     * Get today's date as string (yyyy-MM-dd)
+     * Reset daily quotas (called every day)
      */
-    private static String getTodayString() {
-        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault());
-        return sdf.format(new java.util.Date());
+    private static void resetDailyQuotas() {
+        dailyVeryEasy = 0;
+        dailyEasy = 0;
+        dailyHard = 0;
+        dailyNormal = 0;
+        dailyImportant = 0;
+        dailyExtremelyImportant = 0;
+        Log.d(TAG, "Daily quotas reset");
     }
     
     /**
-     * Get this week's string (yyyy-Www)
+     * Reset weekly quotas (called every week)
      */
-    private static String getThisWeekString() {
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        int year = cal.get(java.util.Calendar.YEAR);
-        int week = cal.get(java.util.Calendar.WEEK_OF_YEAR);
-        return year + "-W" + String.format("%02d", week);
+    private static void resetWeeklyQuotas() {
+        weeklyExtremelyHard = 0;
+        Log.d(TAG, "Weekly quotas reset");
     }
     
     /**
-     * Get this month's string (yyyy-MM)
+     * Reset monthly quotas (called every month)
      */
-    private static String getThisMonthString() {
-        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.getDefault());
-        return sdf.format(new java.util.Date());
+    private static void resetMonthlyQuotas() {
+        monthlySpecial = 0;
+        Log.d(TAG, "Monthly quotas reset");
     }
+    
+    /**
+     * Check for level up
+     */
+    private static void checkLevelUp() {
+        int newLevel = calculateLevel(totalXp);
+        if (newLevel > level) {
+            level = newLevel;
+            powerPoints = level * 40; // Reset power points on level up
+            Log.d(TAG, "Level up! New level: " + level + ", Power points: " + powerPoints);
+        }
+    }
+    
+    /**
+     * Calculate level based on XP
+     */
+    private static int calculateLevel(int xp) {
+        if (xp < 100) return 1;
+        if (xp < 300) return 2;
+        if (xp < 600) return 3;
+        if (xp < 1000) return 4;
+        if (xp < 1500) return 5;
+        if (xp < 2100) return 6;
+        if (xp < 2800) return 7;
+        if (xp < 3600) return 8;
+        if (xp < 4500) return 9;
+        return 10;
+    }
+    
+    // Getters
+    public static int getTotalXp() {
+        return totalXp;
+    }
+    
+    public static int getLevel() {
+        return level;
+    }
+    
+    public static int getPowerPoints() {
+        return powerPoints;
+    }
+    
+    // Quota getters for debugging
+    public static int getDailyVeryEasy() { return dailyVeryEasy; }
+    public static int getDailyEasy() { return dailyEasy; }
+    public static int getDailyHard() { return dailyHard; }
+    public static int getDailyNormal() { return dailyNormal; }
+    public static int getDailyImportant() { return dailyImportant; }
+    public static int getDailyExtremelyImportant() { return dailyExtremelyImportant; }
+    public static int getWeeklyExtremelyHard() { return weeklyExtremelyHard; }
+    public static int getMonthlySpecial() { return monthlySpecial; }
 }

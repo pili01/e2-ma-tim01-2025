@@ -20,6 +20,9 @@ public interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
     LiveData<List<Task>> getAllTasks();
     
+    @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
+    List<Task> getAllTasksSync();
+    
     @Query("SELECT * FROM tasks WHERE id = :id")
     LiveData<Task> getTaskById(int id);
     
@@ -35,6 +38,11 @@ public interface TaskDao {
     @Delete
     void deleteTask(Task task);
     
+    @Query("DELETE FROM tasks WHERE parentTaskId = :parentId AND startDate > :currentTime")
+    void deleteFutureTasksByParentId(Integer parentId, long currentTime);
+    
+    @Query("SELECT * FROM tasks WHERE parentTaskId = :parentId ORDER BY finishDate ASC")
+    LiveData<List<Task>> getTasksByParentId(Integer parentId);
 
     @Query("SELECT * FROM tasks WHERE status = :status ORDER BY createdAt DESC")
     LiveData<List<Task>> getTasksByStatus(TaskStatus status);

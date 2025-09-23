@@ -16,7 +16,7 @@ import com.example.habittrackerrpg.models.TaskCategory;
         Task.class,
         TaskCategory.class
     },
-    version = 6,
+    version = 7, // Increased version for parentTaskId column
     exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {

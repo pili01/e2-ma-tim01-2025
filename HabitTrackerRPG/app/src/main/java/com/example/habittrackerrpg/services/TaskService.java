@@ -12,7 +12,10 @@ import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.repositories.TaskRepository;
 import com.example.habittrackerrpg.repositories.TaskCategoryRepository;
 import com.example.habittrackerrpg.utils.TaskStatusValidator;
+import com.example.habittrackerrpg.utils.XpManager;
 
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -141,10 +144,23 @@ public class TaskService {
                 task.setCreatedAt(System.currentTimeMillis());
                 task.setStatus(TaskStatus.ACTIVE);
                 
+                // Get existing tasks for XP calculation
+                List<Task> existingTasks = taskRepository.getAllTasksSync();
+                
+                // Award XP with quota checking BEFORE inserting to database
+                boolean xpAwarded = XpManager.awardXpForTask(null, task, existingTasks);
+                if (xpAwarded) {
+                    Log.d(TAG, "XP awarded for task: " + task.getName() + " (XP: " + task.getXpValue() + ")");
+                } else {
+                    Log.d(TAG, "XP not awarded for task: " + task.getName() + " (quota exceeded)");
+                }
+                
                 Log.d(TAG, "Ubacujem zadatak u bazu");
                 // Insert task
-                taskRepository.insertTask(task);
-                Log.d(TAG, "Task created successfully: " + task.getName());
+                long taskId = taskRepository.insertTask(task);
+                task.setId((int) taskId); // Set the generated ID
+                
+                Log.d(TAG, "Task created successfully: " + task.getName() + " with ID: " + taskId);
                 result.postValue(true);
                 
             } catch (Exception e) {
@@ -175,19 +191,47 @@ public class TaskService {
                     return;
                 }
                 
-                // Check if task is not expired (finishDate should be in the past or now)
+                // Check if task is within execution window
                 long currentTime = System.currentTimeMillis();
-                if (task.getFinishDate() > currentTime) {
-                    Log.e(TAG, "Cannot complete task that is scheduled for the future. finishDate: " + task.getFinishDate() + ", currentTime: " + currentTime + ", diff: " + (task.getFinishDate() - currentTime) + "ms");
-                    result.postValue(false);
-                    return;
+                
+                if (!task.isRecurring()) {
+                    // For one-time tasks: can complete from finishDate+executionTime to finishDate+executionTime + 3 days
+                    long taskStartTime = getTaskExecutionStartTime(task);
+                    long taskEndTime = taskStartTime + (3 * 24 * 60 * 60 * 1000L);
+                    
+                    if (currentTime < taskStartTime) {
+                        Log.e(TAG, "Cannot complete one-time task that is not yet due. startTime: " + taskStartTime + ", currentTime: " + currentTime);
+                        result.postValue(false);
+                        return;
+                    }
+                    
+                    if (currentTime > taskEndTime) {
+                        Log.e(TAG, "Cannot complete one-time task that is too old. endTime: " + taskEndTime + ", currentTime: " + currentTime);
+                        result.postValue(false);
+                        return;
+                    }
+                } else {
+                    // For recurring tasks: can complete from startDate+executionTime to startDate+executionTime + 3 days
+                    long taskStartTime = getTaskExecutionStartTime(task);
+                    long taskEndTime = taskStartTime + (3 * 24 * 60 * 60 * 1000L);
+                    
+                    if (currentTime < taskStartTime) {
+                        Log.e(TAG, "Cannot complete recurring task that hasn't started yet. startTime: " + taskStartTime + ", currentTime: " + currentTime);
+                        result.postValue(false);
+                        return;
+                    }
+                    
+                    if (currentTime > taskEndTime) {
+                        Log.e(TAG, "Cannot complete recurring task that is too old. endTime: " + taskEndTime + ", currentTime: " + currentTime);
+                        result.postValue(false);
+                        return;
+                    }
                 }
                 
                 // Complete task
                 taskRepository.completeTask(task);
                 
-                // TODO: Add XP to user, check for level up, unlock badges, etc.
-                Log.d(TAG, "Task completed successfully: " + task.getName() + " (XP: " + String.valueOf(task.getXpValue()) + ")");
+                Log.d(TAG, "Task completed successfully: " + task.getName());
                 result.postValue(true);
                 
             } catch (Exception e) {
@@ -292,6 +336,10 @@ public class TaskService {
                 
                 // Calculate new finish date
                 long newFinishDate = System.currentTimeMillis() + task.getRemainingTime();
+                
+                Log.d(TAG, "Unpausing task: " + task.getName() + 
+                    ", remainingTime: " + task.getRemainingTime() + 
+                    ", newFinishDate: " + new java.util.Date(newFinishDate));
                 
                 // Unpause task
                 taskRepository.unpauseTask(task, newFinishDate);
@@ -432,10 +480,10 @@ public class TaskService {
             return false;
         }
         
-        if (task.getFinishDate() < System.currentTimeMillis()) {
+        /*if (task.getFinishDate() < System.currentTimeMillis()) {
             Log.e(TAG, "Finish date is in the past");
             return false;
-        }
+        }*/
         
         return true;
     }
@@ -483,6 +531,42 @@ public class TaskService {
     
     public LiveData<Integer> getTaskCountByStatus(TaskStatus status) {
         return taskRepository.getTaskCountByStatus(status);
+    }
+    
+    /**
+     * Gets the actual start time considering executionTime
+     */
+    private long getTaskExecutionStartTime(Task task) {
+        long baseDate;
+        if (!task.isRecurring()) {
+            baseDate = task.getFinishDate();
+        } else {
+            baseDate = task.getStartDate();
+        }
+        
+        // Parse executionTime (format: "HH:MM")
+        String executionTime = task.getExecutionTime();
+        if (executionTime == null || executionTime.isEmpty()) {
+            return baseDate;
+        }
+        
+        try {
+            String[] timeParts = executionTime.split(":");
+            int hour = Integer.parseInt(timeParts[0]);
+            int minute = Integer.parseInt(timeParts[1]);
+            
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTimeInMillis(baseDate);
+            calendar.set(Calendar.HOUR_OF_DAY, hour);
+            calendar.set(Calendar.MINUTE, minute);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+            
+            return calendar.getTimeInMillis();
+        } catch (Exception e) {
+            Log.e(TAG, "Error parsing executionTime: " + executionTime, e);
+            return baseDate;
+        }
     }
     
     // Auto-incomplete tasks that are older than 3 days

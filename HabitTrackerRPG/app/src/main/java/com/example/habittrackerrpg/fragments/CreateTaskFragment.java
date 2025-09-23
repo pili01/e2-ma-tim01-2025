@@ -22,6 +22,7 @@ import java.util.Calendar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.habittrackerrpg.R;
@@ -32,6 +33,7 @@ import com.example.habittrackerrpg.viewmodels.TaskViewModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
@@ -50,12 +52,14 @@ public class CreateTaskFragment extends Fragment {
     private Spinner spinnerRecurrenceUnit;
     private Button buttonStartDate;
     private Button buttonEndDate;
+    private Button buttonFinishDate; // Novi button za finishDate jednokratnih taskova
     private Button buttonExecutionTime;
     private Button buttonCreateTask;
     
     // Date variables
     private Calendar startDate = Calendar.getInstance();
     private Calendar endDate = Calendar.getInstance();
+    private Calendar finishDate = Calendar.getInstance(); // Novi Calendar za finishDate
     private Calendar executionTime = Calendar.getInstance();
 
     @Nullable
@@ -120,12 +124,17 @@ public class CreateTaskFragment extends Fragment {
         spinnerRecurrenceUnit = view.findViewById(R.id.spinnerRecurrenceUnit);
         buttonStartDate = view.findViewById(R.id.buttonStartDate);
         buttonEndDate = view.findViewById(R.id.buttonEndDate);
+        buttonFinishDate = view.findViewById(R.id.buttonFinishDate);
         buttonExecutionTime = view.findViewById(R.id.buttonExecutionTime);
         buttonCreateTask = view.findViewById(R.id.buttonCreateTask);
         
         // Setup recurring checkbox listener
         checkBoxRecurring.setOnCheckedChangeListener((buttonView, isChecked) -> {
             layoutRecurringOptions.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            // Za jednokratne taskove prikaži finishDate, za ponavljajuće prikaži startDate/endDate
+            buttonFinishDate.setVisibility(isChecked ? View.GONE : View.VISIBLE);
+            buttonStartDate.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            buttonEndDate.setVisibility(isChecked ? View.VISIBLE : View.GONE);
         });
         
         // Setup recurrence unit spinner
@@ -208,54 +217,137 @@ public class CreateTaskFragment extends Fragment {
         int categoryId = selectedCategory.getId();
         Log.d("CreateTaskFragment", "Izabrana kategorija: " + selectedCategory.getName() + " (ID: " + categoryId + ")");
 
-        // Create task
-        Task task;
         if (isRecurring) {
             // Validate recurring task inputs
             if (!validateRecurringInput()) {
                 return;
             }
             
-            int interval = Integer.parseInt(editTextInterval.getText().toString());
-            String unit = spinnerRecurrenceUnit.getSelectedItem().toString().toLowerCase();
+            // Create multiple tasks for recurring task
+            createRecurringTasks(taskName, description, categoryId, difficulty, priority);
+        } else {
+            // Create single task
+            Task task = new Task(taskName, description, categoryId, difficulty, priority);
+            task.setStatus(TaskStatus.ACTIVE);
+            task.setStartDate(System.currentTimeMillis()); // startDate = kada je kreiran
+            task.setFinishDate(finishDate.getTimeInMillis());
             
-            task = new Task(taskName, description, categoryId, difficulty, priority,
-                true, interval, unit, startDate.getTimeInMillis(), endDate.getTimeInMillis());
-        } else {
-            task = new Task(taskName, description, categoryId, difficulty, priority);
-        }
-        
-        task.setStatus(TaskStatus.ACTIVE);
-        
-        // Set finishDate
-        if (!isRecurring) {
-            // For non-recurring tasks, set finishDate to tomorrow
-            long tomorrow = System.currentTimeMillis() + (24 * 60 * 60 * 1000); // +1 day
-            long danas=System.currentTimeMillis();
-            task.setFinishDate(tomorrow);
-        } else {
-            // For recurring tasks, set finishDate to endDate
-            task.setFinishDate(endDate.getTimeInMillis());
-        }
-        
-        // Set execution time
-        String executionTimeStr = String.format("%02d:%02d", 
-            executionTime.get(Calendar.HOUR_OF_DAY), 
-            executionTime.get(Calendar.MINUTE));
-        task.setExecutionTime(executionTimeStr);
-        
-        // Calculate XP value
-        task.calculateXpValue();
+            // Set execution time
+            String executionTimeStr = String.format("%02d:%02d", 
+                executionTime.get(Calendar.HOUR_OF_DAY), 
+                executionTime.get(Calendar.MINUTE));
+            task.setExecutionTime(executionTimeStr);
+            
+            // XP will be calculated in TaskService based on quotas
 
-        // Create task through ViewModel
-        Log.d("CreateTaskFragment", "Pozivam taskViewModel.createTask()");
+            // Create task through ViewModel
+            Log.d("CreateTaskFragment", "Pozivam taskViewModel.createTask()");
+            taskViewModel.createTask(task).observe(getViewLifecycleOwner(), success -> {
+                Log.d("CreateTaskFragment", "Dobio rezultat: " + success);
+                if (success != null && success) {
+                    Toast.makeText(requireContext(), "Zadatak je uspešno kreiran!", Toast.LENGTH_SHORT).show();
+                    clearForm();
+                } else {
+                    Toast.makeText(requireContext(), "Greška pri kreiranju zadatka", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+    }
+    
+    private void createRecurringTasks(String taskName, String description, int categoryId, int difficulty, int priority) {
+        int interval = Integer.parseInt(editTextInterval.getText().toString());
+        String unit = spinnerRecurrenceUnit.getSelectedItem().toString().toLowerCase();
+        
+        // Calculate dates for each occurrence
+        List<Task> recurringTasks = new ArrayList<>();
+        Calendar currentDate = Calendar.getInstance();
+        currentDate.setTimeInMillis(startDate.getTimeInMillis());
+        Calendar endDateCalendar = Calendar.getInstance();
+        endDateCalendar.setTimeInMillis(endDate.getTimeInMillis());
+        
+        // Create tasks for each occurrence
+        while (currentDate.before(endDateCalendar) || currentDate.equals(endDateCalendar)) {
+            Task task = new Task(taskName, description, categoryId, difficulty, priority);
+            task.setStatus(TaskStatus.ACTIVE);
+            task.setRecurring(true);
+            task.setRecurrenceInterval(interval);
+            task.setRecurrenceUnit(unit);
+            task.setStartDate(currentDate.getTimeInMillis()); // Svaki task ima svoj startDate
+            task.setEndDate(endDate.getTimeInMillis());
+            
+            // Set finishDate for this occurrence (startDate + 3 days for recurring tasks)
+            Calendar finishCalendar = Calendar.getInstance();
+            finishCalendar.setTimeInMillis(currentDate.getTimeInMillis());
+            finishCalendar.add(Calendar.DAY_OF_MONTH, 3);
+            task.setFinishDate(finishCalendar.getTimeInMillis());
+            
+            // Set execution time
+            String executionTimeStr = String.format("%02d:%02d", 
+                executionTime.get(Calendar.HOUR_OF_DAY), 
+                executionTime.get(Calendar.MINUTE));
+            task.setExecutionTime(executionTimeStr);
+            
+            // XP will be calculated in TaskService based on quotas
+            
+            recurringTasks.add(task);
+            
+            // Move to next occurrence
+            if (unit.equals("dan")) {
+                currentDate.add(Calendar.DAY_OF_MONTH, interval);
+            } else if (unit.equals("nedelja")) {
+                currentDate.add(Calendar.WEEK_OF_YEAR, interval);
+            }
+        }
+        
+        Log.d("CreateTaskFragment", "Kreiram " + recurringTasks.size() + " ponavljajućih taskova");
+        
+        // Create tasks one by one
+        createRecurringTasksSequentially(recurringTasks, 0, null);
+    }
+    
+    private void createRecurringTasksSequentially(List<Task> tasks, int index, Integer parentTaskId) {
+        if (index >= tasks.size()) {
+            // All tasks created successfully
+            Toast.makeText(requireContext(), "Kreirano " + tasks.size() + " ponavljajućih zadataka!", Toast.LENGTH_SHORT).show();
+            clearForm();
+            return;
+        }
+        
+        Task task = tasks.get(index);
+        
+        // Set parentTaskId
+        if (index == 0) {
+            // First task will get its own ID as parentTaskId after creation
+            task.setParentTaskId(null); // Temporary, will be updated after creation
+        } else {
+            task.setParentTaskId(parentTaskId); // Others reference parent
+        }
+        
+        Log.d("CreateTaskFragment", "Kreiram task " + (index + 1) + "/" + tasks.size() + 
+            ", parentTaskId: " + task.getParentTaskId() + 
+            ", startDate: " + new java.util.Date(task.getStartDate()));
+        
         taskViewModel.createTask(task).observe(getViewLifecycleOwner(), success -> {
-            Log.d("CreateTaskFragment", "Dobio rezultat: " + success);
             if (success != null && success) {
-                Toast.makeText(requireContext(), "Zadatak je uspešno kreiran!", Toast.LENGTH_SHORT).show();
-                clearForm();
+                // If this is the first task, get its ID for remaining tasks
+                Integer newParentTaskId = parentTaskId;
+                if (index == 0) {
+                    newParentTaskId = task.getId();
+                    Log.d("CreateTaskFragment", "Prvi task kreiran sa ID: " + newParentTaskId);
+                    
+                    // Update first task to have its own ID as parentTaskId
+                    task.setParentTaskId(newParentTaskId);
+                    taskViewModel.updateTask(task).observe(getViewLifecycleOwner(), updateSuccess -> {
+                        if (updateSuccess != null && updateSuccess) {
+                            //Log.d("CreateTaskFragment", "Prvi task ažuriran sa parentTaskId: " + newParentTaskId);
+                        }
+                    });
+                }
+                
+                // Create next task
+                createRecurringTasksSequentially(tasks, index + 1, newParentTaskId);
             } else {
-                Toast.makeText(requireContext(), "Greška pri kreiranju zadatka", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Greška pri kreiranju ponavljajućeg zadatka " + (index + 1), Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -269,12 +361,14 @@ public class CreateTaskFragment extends Fragment {
     }
     
     private void setupDatePickers() {
-        // Set default dates (today and 30 days from now)
-        endDate.add(Calendar.DAY_OF_MONTH, 30);
+        // Set default dates
+        finishDate.add(Calendar.DAY_OF_MONTH, 1); // Sutra za jednokratne taskove
+        endDate.add(Calendar.DAY_OF_MONTH, 30);   // 30 dana za ponavljajuće taskove
         updateDateButtons();
         
         buttonStartDate.setOnClickListener(v -> showDatePickerDialog(true));
         buttonEndDate.setOnClickListener(v -> showDatePickerDialog(false));
+        buttonFinishDate.setOnClickListener(v -> showFinishDatePickerDialog());
     }
     
     private void showDatePickerDialog(boolean isStartDate) {
@@ -291,6 +385,19 @@ public class CreateTaskFragment extends Fragment {
         datePickerDialog.show();
     }
     
+    private void showFinishDatePickerDialog() {
+        DatePickerDialog datePickerDialog = new DatePickerDialog(requireContext(),
+            (view, year, month, dayOfMonth) -> {
+                finishDate.set(year, month, dayOfMonth);
+                updateDateButtons();
+            },
+            finishDate.get(Calendar.YEAR),
+            finishDate.get(Calendar.MONTH),
+            finishDate.get(Calendar.DAY_OF_MONTH)
+        );
+        datePickerDialog.show();
+    }
+    
     private void updateDateButtons() {
         String startDateText = String.format("%d.%d.%d.", 
             startDate.get(Calendar.DAY_OF_MONTH),
@@ -303,6 +410,12 @@ public class CreateTaskFragment extends Fragment {
             endDate.get(Calendar.MONTH) + 1,
             endDate.get(Calendar.YEAR));
         buttonEndDate.setText(endDateText);
+        
+        String finishDateText = String.format("%d.%d.%d.", 
+            finishDate.get(Calendar.DAY_OF_MONTH),
+            finishDate.get(Calendar.MONTH) + 1,
+            finishDate.get(Calendar.YEAR));
+        buttonFinishDate.setText("Dan: " + finishDateText);
     }
 
     private boolean validateInput() {
@@ -370,7 +483,9 @@ public class CreateTaskFragment extends Fragment {
         // Reset dates to default
         startDate = Calendar.getInstance();
         endDate = Calendar.getInstance();
+        finishDate = Calendar.getInstance();
         endDate.add(Calendar.DAY_OF_MONTH, 30);
+        finishDate.add(Calendar.DAY_OF_MONTH, 1); // Sutra za jednokratne taskove
         updateDateButtons();
         
         // Reset execution time to default

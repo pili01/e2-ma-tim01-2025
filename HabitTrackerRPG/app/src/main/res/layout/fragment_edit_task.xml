@@ -29,7 +29,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Opis (opciono):"
+            android:text="Opis zadatka:"
             android:textSize="16sp"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
@@ -41,22 +41,6 @@
             android:hint="Unesite opis zadatka"
             android:inputType="textMultiLine"
             android:lines="3"
-            android:layout_marginBottom="16dp" />
-
-        <!-- Finish Date -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Datum završetka:"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <Button
-            android:id="@+id/buttonFinishDate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Izaberite datum završetka"
             android:layout_marginBottom="16dp" />
 
         <!-- Category -->
@@ -158,115 +142,134 @@
 
         </RadioGroup>
 
+        <!-- Execution Time -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Vreme izvršenja:"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/buttonExecutionTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Vreme izvršenja: 00:00"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="@color/primary_color" />
+
+        <!-- Finish Date for One-time Tasks -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Dan izvršenja:"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/buttonFinishDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Izaberite dan izvršenja"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="@color/primary_color" />
+
         <!-- Recurring -->
         <CheckBox
             android:id="@+id/checkBoxRecurring"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Ponavljajući zadatak"
-            android:layout_marginBottom="8dp" />
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp" />
 
-        <!-- Recurring Options (initially hidden) -->
+        <!-- Recurring Options -->
         <LinearLayout
             android:id="@+id/layoutRecurringOptions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:visibility="gone"
-            android:layout_marginBottom="16dp">
+            android:visibility="gone">
 
             <!-- Interval -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Interval ponavljanja:"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
+                android:layout_marginBottom="8dp" />
 
             <EditText
                 android:id="@+id/editTextInterval"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Unesite interval (1, 2, 3...)"
+                android:hint="Unesite interval (npr. 1)"
                 android:inputType="number"
                 android:layout_marginBottom="8dp" />
 
-            <!-- Unit -->
+            <!-- Recurrence Unit -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Jedinica ponavljanja:"
-                android:textSize="14sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
+                android:layout_marginBottom="8dp" />
 
             <Spinner
                 android:id="@+id/spinnerRecurrenceUnit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginBottom="16dp" />
 
             <!-- Start Date -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Datum početka:"
-                android:textSize="14sp"
+                android:text="Početni datum:"
+                android:textSize="16sp"
                 android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
+                android:layout_marginBottom="8dp" />
 
             <Button
                 android:id="@+id/buttonStartDate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Izaberite datum početka"
-                android:layout_marginBottom="8dp" />
+                android:text="Izaberite početni datum"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="@color/primary_color" />
 
             <!-- End Date -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Datum završetka:"
-                android:textSize="14sp"
+                android:text="Završni datum:"
+                android:textSize="16sp"
                 android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
+                android:layout_marginBottom="8dp" />
 
             <Button
                 android:id="@+id/buttonEndDate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Izaberite datum završetka"
-                android:layout_marginBottom="8dp" />
+                android:text="Izaberite završni datum"
+                android:layout_marginBottom="16dp"
+                android:backgroundTint="@color/primary_color" />
 
         </LinearLayout>
 
-        <!-- Action Buttons -->
-        <LinearLayout
+        <!-- Save Button -->
+        <Button
+            android:id="@+id/buttonSaveTask"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="16dp">
-
-            <Button
-                android:id="@+id/buttonSaveTask"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Sačuvaj"
-                android:layout_marginEnd="8dp"
-                android:backgroundTint="@color/design_default_color_primary" />
-
-            <Button
-                android:id="@+id/buttonCancel"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Otkaži"
-                android:layout_marginStart="8dp"
-                android:backgroundTint="@android:color/darker_gray" />
-
-        </LinearLayout>
+            android:text="Sačuvaj izmene"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="@color/design_default_color_primary" />
 
     </LinearLayout>
 

@@ -32,3 +32,4 @@ public class TaskTabAdapter extends FragmentStateAdapter {
         return 2; // Two tabs: One-time and Recurring
     }
 }
+

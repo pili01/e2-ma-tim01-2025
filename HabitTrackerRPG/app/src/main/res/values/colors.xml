@@ -1,30 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
-    
-    <!-- Primary colors -->
-    <color name="primary_color">#FF6200EE</color>
-    <color name="primary_dark">#FF3700B3</color>
-    <color name="primary_light">#FFBB86FC</color>
-    
-    <!-- Secondary colors -->
-    <color name="secondary_color">#FF03DAC6</color>
-    <color name="secondary_dark">#FF018786</color>
-    <color name="secondary_light">#FF90E4E1</color>
-    
-    <!-- Background colors -->
-    <color name="background_light">#FFF5F5F5</color>
-    <color name="background_dark">#FF121212</color>
-    
-    <!-- Text colors -->
-    <color name="text_primary">#FF000000</color>
-    <color name="text_secondary">#FF757575</color>
-    <color name="text_hint">#FFBDBDBD</color>
-    
-    <!-- Status colors -->
-    <color name="success">#FF4CAF50</color>
-    <color name="warning">#FFFF9800</color>
-    <color name="error">#FFF44336</color>
-    <color name="info">#FF2196F3</color>
+    <!-- Primary -->
+    <color name="primary_color">#2962FF</color>
+    <color name="primary_variant">#0039CB</color>
+    <color name="on_primary">#FFFFFF</color>
+
+    <!-- Secondary -->
+    <color name="secondary_color">#00BFA5</color>
+    <color name="secondary_variant">#008E76</color>
+    <color name="on_secondary">#FFFFFF</color>
+
+    <!-- Background & Surface -->
+    <color name="background_color">#F9FAFB</color>
+    <color name="on_background">#111827</color>
+    <color name="surface_color">#FFFFFF</color>
+    <color name="on_surface">#111827</color>
+
+    <!-- Text -->
+    <color name="text_primary">#111827</color>
+    <color name="text_secondary">#6B7280</color>
+
+    <!-- Status / Alerts -->
+    <color name="success">#10B981</color>
+    <color name="warning">#F59E0B</color>
+    <color name="error">#EF4444</color>
+    <color name="info">#3B82F6</color>
 </resources>

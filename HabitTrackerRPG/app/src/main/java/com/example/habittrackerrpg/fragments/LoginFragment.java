@@ -11,12 +11,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.utils.LambdaTextWatcher;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+import com.google.firebase.auth.FirebaseAuth;
 
 public class LoginFragment extends Fragment {
 
@@ -44,6 +46,8 @@ public class LoginFragment extends Fragment {
 
         Button loginButton = view.findViewById(R.id.login_button);
         View registerLink = view.findViewById(R.id.register_link);
+        ProgressBar progressBar = view.findViewById(R.id.progressBar);
+        View progressBarBackground = view.findViewById(R.id.progress_overlay);
 
         loginButton.setOnClickListener(v -> {
             String email = emailInput.getText().toString();
@@ -52,7 +56,32 @@ public class LoginFragment extends Fragment {
                 Toast.makeText(requireContext(), requireContext().getString(R.string.Enter_email_and_password), android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
-            authViewModel.login(email, password, requireContext());
+            authViewModel.login();
+            progressBar.setVisibility(View.VISIBLE);
+            progressBarBackground.setVisibility(View.VISIBLE);
+            loginButton.setEnabled(false); // da se ne klikće više puta
+        });
+
+        authViewModel.getSuccessLoginLiveData().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                progressBar.setVisibility(View.GONE);
+                progressBarBackground.setVisibility(View.GONE);
+                loginButton.setEnabled(true);
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                authViewModel.clearMessages();
+                authViewModel.userLoggedIn();
+            }
+        });
+
+        authViewModel.getErrorLiveData().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                progressBar.setVisibility(View.GONE);
+                progressBarBackground.setVisibility(View.GONE);
+                loginButton.setEnabled(true);
+                FirebaseAuth.getInstance().signOut();
+                authViewModel.clearMessages();
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
         });
 
         registerLink.setOnClickListener(v -> {

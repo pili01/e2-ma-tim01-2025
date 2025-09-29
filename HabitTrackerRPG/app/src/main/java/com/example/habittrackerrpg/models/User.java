@@ -1,0 +1,104 @@
+package com.example.habittrackerrpg.models;
+
+import java.util.Date;
+
+public class User {
+    private String uid;
+    private String username;
+    private String email;
+    private String title;
+    private int level;
+    private int XP;
+    private int PP;
+    private int coins;
+    private int avatar;
+    private Date createdAt;
+
+    public User() {
+        // Default constructor required for calls to DataSnapshot.getValue(User.class)
+    }
+
+    public User(String username, String email, int avatar) {
+        this.uid = uid;
+        this.username = username;
+        this.email = email;
+        this.title = "Novice";
+        this.level = 1;
+        this.XP = 0;
+        this.PP = 0;
+        this.coins = 0;
+        this.avatar = avatar; // Default avatar index
+        this.createdAt = new Date();
+    }
+
+    public String getUid() {
+        return uid;
+    }
+    public String getUsername() {
+        return username;
+    }
+    public String getEmail() {
+        return email;
+    }
+    public String getTitle() {
+        return title;
+    }
+    public int getLevel() {
+        return level;
+    }
+    public int getXP() {
+        return XP;
+    }
+    public int getPP() {
+        return PP;
+    }
+    public int getCoins() {
+        return coins;
+    }
+    public int getAvatar() {
+        return avatar;
+    }
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setUid(String uid) {
+        this.uid = uid;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public void setLevel(int level) {
+        this.level = level;
+    }
+
+    public void setXP(int XP) {
+        this.XP = XP;
+    }
+
+    public void setPP(int PP) {
+        this.PP = PP;
+    }
+
+    public void setCoins(int coins) {
+        this.coins = coins;
+    }
+
+    public void setAvatar(int avatar) {
+        this.avatar = avatar;
+    }
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+}

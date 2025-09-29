@@ -13,12 +13,14 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.utils.LambdaTextWatcher;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.Objects;
@@ -63,6 +65,8 @@ public class SignUpFragment extends Fragment {
         View loginLink = view.findViewById(R.id.login_link);
         avatar = view.findViewById(R.id.avatar);
         Button changeAvatarButton = view.findViewById(R.id.edit_avatar);
+        ProgressBar progressBar = view.findViewById(R.id.progressBar);
+        View progressBarBackground = view.findViewById(R.id.progress_overlay);
 
         changeAvatarButton.setOnClickListener(v -> {
             showAvatarPicker();
@@ -85,7 +89,33 @@ public class SignUpFragment extends Fragment {
                 Toast.makeText(requireContext(), requireContext().getString(R.string.Passwords_do_not_match), Toast.LENGTH_SHORT).show();
                 return;
             }
-            authViewModel.signUp(requireContext());
+            authViewModel.signUp();
+            progressBar.setVisibility(View.VISIBLE);
+            progressBarBackground.setVisibility(View.VISIBLE);
+            signUpButton.setEnabled(false); // da se ne klikće više puta
+        });
+
+        authViewModel.getSuccessSignUpLiveData().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                progressBar.setVisibility(View.GONE);
+                progressBarBackground.setVisibility(View.GONE);
+                signUpButton.setEnabled(true);
+                FirebaseAuth.getInstance().signOut();
+                authViewModel.clearMessages();
+                authViewModel.setCurrentFragment(new LoginFragment());
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
+        });
+
+        authViewModel.getErrorLiveData().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                progressBar.setVisibility(View.GONE);
+                progressBarBackground.setVisibility(View.GONE);
+                signUpButton.setEnabled(true);
+                FirebaseAuth.getInstance().signOut();
+                authViewModel.clearMessages();
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
         });
 
         loginLink.setOnClickListener(v -> {

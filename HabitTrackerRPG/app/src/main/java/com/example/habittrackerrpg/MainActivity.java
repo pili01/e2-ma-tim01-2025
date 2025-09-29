@@ -3,6 +3,7 @@ package com.example.habittrackerrpg;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
+import android.widget.Button;
 import android.widget.PopupMenu;
 
 import androidx.activity.EdgeToEdge;
@@ -22,6 +23,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
     private BottomNavigationView bottomNavigationView;
+    private Button bossTestButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,6 +45,9 @@ public class MainActivity extends AppCompatActivity {
 
         Log.d(TAG, "Postavljam bottom navigation");
         setupBottomNavigation();
+        
+        Log.d(TAG, "Postavljam boss test dugme");
+        setupBossTestButton();
 
         // Load default fragment
         if (savedInstanceState == null) {
@@ -73,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void initViews() {
         bottomNavigationView = findViewById(R.id.bottomNavigationView);
+        bossTestButton = findViewById(R.id.bossTestButton);
     }
 
     private void setupBottomNavigation() {
@@ -119,5 +125,13 @@ public class MainActivity extends AppCompatActivity {
                 .beginTransaction()
                 .replace(R.id.fragmentContainer, fragment)
                 .commit();
+    }
+    
+    private void setupBossTestButton() {
+        bossTestButton.setOnClickListener(v -> {
+            Log.d(TAG, "Boss test dugme kliknuto");
+            Intent intent = new Intent(this, com.example.habittrackerrpg.activities.BossActivity.class);
+            startActivity(intent);
+        });
     }
 }

@@ -6,6 +6,7 @@ import androidx.room.Room;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
+import com.example.habittrackerrpg.dao.BossDao;
 import com.example.habittrackerrpg.dao.HabitDao;
 import com.example.habittrackerrpg.dao.TaskDao;
 import com.example.habittrackerrpg.dao.TaskCategoryDao;
@@ -66,5 +67,10 @@ public class DatabaseModule {
     @Provides
     public TaskCategoryDao provideTaskCategoryDao(AppDatabase db) {
         return db.taskCategoryDao();
+    }
+    
+    @Provides
+    public BossDao provideBossDao(AppDatabase db) {
+        return db.bossDao();
     }
 }

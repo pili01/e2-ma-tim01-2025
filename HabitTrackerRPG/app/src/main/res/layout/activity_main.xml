@@ -15,6 +15,18 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <!-- Temporary Boss Test Button -->
+    <Button
+        android:id="@+id/bossTestButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:text="🎮 TEST BOSS BATTLE"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:background="@drawable/attack_button_background" />
+
     <!-- Bottom Navigation -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNavigationView"

@@ -68,7 +68,7 @@ public class UserRepository {
                 FirebaseUser user = auth.getCurrentUser();
                 if (user != null) {
                     if (user.isEmailVerified()) {
-                        successLoginLiveData.setValue("Welcome" + user.getEmail() + "!");
+                        successLoginLiveData.setValue("Welcome " + user.getEmail() + "!");
                     } else {
                         errorLiveData.setValue("Please verify your email first.");
                     }

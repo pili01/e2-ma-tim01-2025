@@ -3,15 +3,25 @@
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
     <string name="Email">E-mail</string>
+    <string name="avatar">Avatar</string>
+    <string name="Registration_successful">Uspješna registracija.</string>
+    <string name="Please_verify_your_email">Molimo verifikujte email.</string>
+    <string name="Username">Korisničko ime</string>
     <string name="Password">Lozinka</string>
+    <string name="ConfirmPassword">Potvrdi lozinku</string>
     <string name="Login">Prijava</string>
     <string name="Register">Registracija</string>
     <string name="Do_not_have_account">Još nemate nalog?  </string>
+    <string name="have_an_account">Prijavite se u postojeći nalog?  </string>
     <string name="App_icon">Ikona aplikacije</string>
     <string name="Profile">Profil</string>
     <string name="Logout">Odjava</string>
     <string name="Invalid_credentials">Neispravni podaci. Provjerite e-mail i lozinku.</string>
     <string name="User_do_not_exist">Korisnik ne postoji. Molimo registrujte se.</string>
     <string name="Welcome">Dobrodošli:</string>
+    <string name="edit_avatar">Klikni za izmjenu avatara</string>
+    <string name="Enter_email_and_password">Molimo unesite email i lozinku!</string>
+    <string name="All_fields_required">Molimo popunite sva polja!</string>
+    <string name="Passwords_do_not_match">Lozinke se ne podudaraju!</string>
     <string name="Error">Greška:</string>
 </resources>

@@ -49,18 +49,14 @@ public class LoginFragment extends Fragment {
             String email = emailInput.getText().toString();
             String password = passwordInput.getText().toString();
             if (email.isEmpty() || password.isEmpty()) {
-                Toast.makeText(requireContext(), "Please enter email and password.", android.widget.Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), requireContext().getString(R.string.Enter_email_and_password), android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
             authViewModel.login(email, password, requireContext());
         });
 
         registerLink.setOnClickListener(v -> {
-            requireActivity().getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.fragment_container, new LoginFragment())
-                    .addToBackStack(null)
-                    .commit();
+            authViewModel.setCurrentFragment(new SignUpFragment());
         });
 
         emailInput.setText(authViewModel.getEmail().getValue());

@@ -24,18 +24,23 @@ public class AuthActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_auth);
 
-        getSupportFragmentManager()
-                .beginTransaction()
-                .replace(R.id.fragment_container, new LoginFragment())
-                .commit();
-
         AuthViewModel authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+
 
         authViewModel.isLoggedIn().observe(this, isLoggedIn -> {
             if (isLoggedIn != null && isLoggedIn) {
                 // Navigate to MainActivity
                 startActivity(new android.content.Intent(this, MainActivity.class));
                 finish();
+            }
+        });
+
+        authViewModel.getCurrentFragment().observe(this, fragment -> {
+            if (fragment != null) {
+                getSupportFragmentManager()
+                        .beginTransaction()
+                        .replace(R.id.fragment_container, fragment)
+                        .commit();
             }
         });
 

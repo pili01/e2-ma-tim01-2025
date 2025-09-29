@@ -29,22 +29,23 @@ public class AuthViewModel extends ViewModel {
     private final MutableLiveData<String> username = new MutableLiveData<>();
     private final MutableLiveData<String> password = new MutableLiveData<>();
     private final MutableLiveData<String> confirmPassword = new MutableLiveData<>();
-    private final FirebaseAuth auth;
     private int selectedAvatar = R.drawable.avatar_1;
     private final MutableLiveData<Fragment> currentFragment = new MutableLiveData<>(new LoginFragment());
     private final LiveData<String> successLoginLiveData;
     private final LiveData<String> successSignUpLiveData;
     private final LiveData<String> errorLiveData;
-
+    private final LiveData<User> currentUser;
     private final UserRepository userRepository;
 
     public AuthViewModel() {
-        auth = FirebaseAuth.getInstance();
+        FirebaseAuth auth = FirebaseAuth.getInstance();
         isLoggedIn.setValue(auth.getCurrentUser() != null);
         userRepository = new UserRepository();
         successLoginLiveData = userRepository.getSuccessLoginLiveData();
         successSignUpLiveData = userRepository.getSuccessSignUpLiveData();
         errorLiveData = userRepository.getErrorLiveData();
+        currentUser = userRepository.getUserLiveData();
+        userRepository.fetchCurrentUser();
     }
 
     public LiveData<Boolean> isLoggedIn() {
@@ -142,5 +143,9 @@ public class AuthViewModel extends ViewModel {
 
     public void clearMessages() {
         userRepository.clearMessages();
+    }
+
+    public LiveData<User> getCurrentUser() {
+        return currentUser;
     }
 }

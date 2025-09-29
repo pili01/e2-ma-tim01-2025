@@ -3,8 +3,11 @@ package com.example.habittrackerrpg;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.PopupMenu;
+import android.widget.ProgressBar;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -12,7 +15,10 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
+import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 
@@ -24,6 +30,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private BottomNavigationView bottomNavigationView;
     private Button bossTestButton;
+    private AuthViewModel authViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,7 +52,7 @@ public class MainActivity extends AppCompatActivity {
 
         Log.d(TAG, "Postavljam bottom navigation");
         setupBottomNavigation();
-        
+
         Log.d(TAG, "Postavljam boss test dugme");
         setupBossTestButton();
 
@@ -59,6 +66,50 @@ public class MainActivity extends AppCompatActivity {
         processAutoIncompleteTasks();
 
         Log.d(TAG, "onCreate() završen");
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Log.d(TAG, "onResume() pozvan");
+
+        View progress_overlay = findViewById(R.id.progress_overlay);
+        ProgressBar progressBar = findViewById(R.id.progressBar);
+        progress_overlay.setVisibility(View.VISIBLE);
+        progressBar.setVisibility(View.VISIBLE);
+
+        // Check if user is authenticated
+        authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+        authViewModel.getCurrentUser().observe(this, user -> {
+            progress_overlay.setVisibility(View.GONE);
+            progressBar.setVisibility(View.GONE);
+            if (user == null) {
+                Log.d(TAG, "Korisnik nije prijavljen, preusmeravam na AuthActivity");
+                Intent intent = new Intent(this, AuthActivity.class);
+                startActivity(intent);
+                finish();
+            } else {
+                Log.d(TAG, "Korisnik je prijavljen: " + user.getEmail());
+                Log.d(TAG, "Korisnikovi podaci učitani: " + user.getAvatar() + ", " + user.getLevel() + ", " + user.getCreatedAt());
+            }
+        });
+
+        authViewModel.getErrorLiveData().observe(this, message -> {
+            progress_overlay.setVisibility(View.GONE);
+            progressBar.setVisibility(View.GONE);
+            if (message != null) {
+                Log.d(TAG, "Korisnik nije prijavljen, preusmeravam na AuthActivity");
+                FirebaseAuth.getInstance().signOut();
+                authViewModel.clearMessages();
+                if (!message.equals("No authenticated user.")) {
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                }
+                Intent intent = new Intent(this, AuthActivity.class);
+                startActivity(intent);
+                finish();
+            }
+        });
+
     }
 
     private void processAutoIncompleteTasks() {
@@ -104,6 +155,9 @@ public class MainActivity extends AppCompatActivity {
                         finish();
                     } else if (menuItem.getTitle().equals(getString(R.string.Logout))) {
                         FirebaseAuth.getInstance().signOut();
+                        Intent intent = new Intent(this, AuthActivity.class);
+                        startActivity(intent);
+                        finish();
                     }
                     return true;
                 });
@@ -126,7 +180,7 @@ public class MainActivity extends AppCompatActivity {
                 .replace(R.id.fragmentContainer, fragment)
                 .commit();
     }
-    
+
     private void setupBossTestButton() {
         bossTestButton.setOnClickListener(v -> {
             Log.d(TAG, "Boss test dugme kliknuto");

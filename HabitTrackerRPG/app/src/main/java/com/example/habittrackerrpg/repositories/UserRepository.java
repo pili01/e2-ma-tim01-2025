@@ -1,13 +1,9 @@
 package com.example.habittrackerrpg.repositories;
 
-import android.content.Context;
 import android.util.Log;
-import android.widget.Toast;
 
 import androidx.lifecycle.MutableLiveData;
 
-import com.example.habittrackerrpg.R;
-import com.example.habittrackerrpg.fragments.LoginFragment;
 import com.example.habittrackerrpg.models.User;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -16,8 +12,6 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 
 public class UserRepository {
@@ -27,6 +21,7 @@ public class UserRepository {
     private final MutableLiveData<String> successLoginLiveData;
     private final MutableLiveData<String> successSignUpLiveData;
     private final MutableLiveData<String> errorLiveData;
+    private final FirebaseFirestore db;
 
     public UserRepository() {
         auth = FirebaseAuth.getInstance();
@@ -34,6 +29,37 @@ public class UserRepository {
         successLoginLiveData = new MutableLiveData<>();
         successSignUpLiveData = new MutableLiveData<>();
         errorLiveData = new MutableLiveData<>();
+        db = FirebaseFirestore.getInstance();
+    }
+
+    public void fetchCurrentUser() {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+            String uid = fUser.getUid();
+            String email = fUser.getEmail();
+
+
+            db.collection("users").document(uid).get().addOnCompleteListener(task -> {
+                if (task.isSuccessful()) {
+                    if (task.getResult() != null && task.getResult().exists()) {
+                        User user = task.getResult().toObject(User.class);
+                        if (user != null) {
+                            user.setUid(uid);
+                            userLiveData.setValue(user);
+                        } else {
+                            errorLiveData.setValue("Failed to parse user data.");
+                        }
+                    } else {
+                        errorLiveData.setValue("User data does not exist.");
+                    }
+                } else {
+                    Exception e = task.getException();
+                    errorLiveData.setValue("Error fetching user data: " + (e != null ? e.getMessage() : "Unknown error"));
+                }
+            });
+        } else {
+            errorLiveData.setValue("No authenticated user.");
+        }
     }
 
     public void login(String email, String password) {
@@ -76,7 +102,6 @@ public class UserRepository {
     }
 
     public void checkUsernameUniquenessAndSignUp(User user, String password) {
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
 
         db.collection("users")
                 .whereEqualTo("username", user.getUsername())
@@ -86,7 +111,7 @@ public class UserRepository {
                         if (!task.getResult().isEmpty()) {
                             errorLiveData.setValue("Username is already taken.");
                         } else {
-                            checkEmailAndSignUp(user, password, db);
+                            checkEmailAndSignUp(user, password);
                         }
                     } else {
                         Exception e = task.getException();
@@ -95,7 +120,7 @@ public class UserRepository {
                 });
     }
 
-    public void checkEmailAndSignUp(User user, String password, FirebaseFirestore db) {
+    public void checkEmailAndSignUp(User user, String password) {
         auth.createUserWithEmailAndPassword(Objects.requireNonNull(user.getEmail()), Objects.requireNonNull(password))
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful()) {
@@ -106,7 +131,7 @@ public class UserRepository {
                             fUser.sendEmailVerification()
                                     .addOnCompleteListener(verificationTask -> {
                                         if (verificationTask.isSuccessful()) {
-                                            saveUserDataToFirestore(user, db);
+                                            saveUserDataToFirestore(user);
                                         } else {
                                             errorLiveData.setValue("Failed to send verification email.");
                                         }
@@ -124,7 +149,7 @@ public class UserRepository {
                                             FirebaseUser existingUser = auth.getCurrentUser();
                                             if (existingUser != null && !existingUser.isEmailVerified()) {
                                                 // Brisanje korisnika koji nije verifikovan
-                                                deleteUser(user, password, db, existingUser, true);
+                                                deleteUser(user, password, existingUser, true);
                                             } else {
                                                 errorLiveData.setValue("Email is already in use and verified. Please log in.");
                                             }
@@ -140,7 +165,7 @@ public class UserRepository {
 
     }
 
-    private void createNewUser(User user, String password, FirebaseFirestore db) {
+    private void createNewUser(User user, String password) {
         auth.createUserWithEmailAndPassword(Objects.requireNonNull(user.getEmail()), Objects.requireNonNull(password)).addOnCompleteListener(task_save -> {
             if (task_save.isSuccessful()) {
                 FirebaseUser fUser = auth.getCurrentUser();
@@ -149,7 +174,7 @@ public class UserRepository {
                     fUser.sendEmailVerification()
                             .addOnCompleteListener(verificationTask -> {
                                 if (verificationTask.isSuccessful()) {
-                                    saveUserDataToFirestore(user, db);
+                                    saveUserDataToFirestore(user);
                                 } else {
                                     errorLiveData.setValue("Failed to send verification email.");
                                 }
@@ -164,12 +189,12 @@ public class UserRepository {
         });
     }
 
-    private void deleteUser(User user, String password, FirebaseFirestore db, FirebaseUser fUser, boolean saveUserAfterDelete) {
+    private void deleteUser(User user, String password, FirebaseUser fUser, boolean saveUserAfterDelete) {
         fUser.delete().addOnCompleteListener(deleteTask -> {
             if (deleteTask.isSuccessful()) {
                 Log.d(TAG, "Auth nalog obrisan zbog neuspešnog Firestore write");
                 if (saveUserAfterDelete) {
-                    createNewUser(user, password, db);
+                    createNewUser(user, password);
                 }
             } else {
                 Log.e(TAG, "Greška pri brisanju Auth naloga", deleteTask.getException());
@@ -178,7 +203,7 @@ public class UserRepository {
         });
     }
 
-    private void saveUserDataToFirestore(User user, FirebaseFirestore db) {
+    private void saveUserDataToFirestore(User user) {
         FirebaseUser fUser = FirebaseAuth.getInstance().getCurrentUser();
         if (fUser == null) {
             errorLiveData.setValue("Error: User not saved in auth base.");
@@ -186,17 +211,6 @@ public class UserRepository {
         }
         String uid = fUser.getUid(); // ovo mora da bude document ID
         user.setUid(uid);
-
-//        Map<String, Object> user = new HashMap<>();
-//        user.put("email", getEmail().getValue());
-//        user.put("username", getUsername().getValue());
-//        user.put("avatar", getSelectedAvatar());
-//        user.put("createdAt", System.currentTimeMillis());
-//        user.put("level", 1);
-//        user.put("title", "Novajlija");
-//        user.put("PP", 0);
-//        user.put("XP", 0);
-//        user.put("coins", 0);
 
         // Add a new document with a generated ID
         db.collection("users")
@@ -207,7 +221,7 @@ public class UserRepository {
                     successSignUpLiveData.setValue("Registration successful. Please verify your email.");
                 })
                 .addOnFailureListener(e -> {
-                    deleteUser(user, "", db, fUser, false);
+                    deleteUser(user, "", fUser, false);
                     errorLiveData.setValue("Error saving user data: " + e.getMessage());
                     Log.w(TAG, "Error writing document", e);
                 });

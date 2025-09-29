@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -80,7 +81,9 @@ public class LoginFragment extends Fragment {
                 loginButton.setEnabled(true);
                 FirebaseAuth.getInstance().signOut();
                 authViewModel.clearMessages();
-                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                if (!message.equals("No authenticated user.")) {
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                }
             }
         });
 

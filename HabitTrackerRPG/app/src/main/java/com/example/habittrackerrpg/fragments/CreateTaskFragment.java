@@ -29,7 +29,9 @@ import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.models.TaskCategory;
+import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,7 @@ import dagger.hilt.android.AndroidEntryPoint;
 public class CreateTaskFragment extends Fragment {
 
     private TaskViewModel taskViewModel;
+    private AuthViewModel authViewModel;
     private EditText editTextTaskName;
     private EditText editTextDescription;
     private Spinner spinnerCategory;
@@ -74,6 +77,19 @@ public class CreateTaskFragment extends Fragment {
         
         // Initialize ViewModel
         taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
+        
+        // Set current user ID
+        if (authViewModel.getCurrentUser().getValue() != null) {
+            taskViewModel.setCurrentUserId(authViewModel.getCurrentUser().getValue().getUid());
+        }
+        
+        // Observe user changes
+        authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), user -> {
+            if (user != null) {
+                taskViewModel.setCurrentUserId(user.getUid());
+            }
+        });
         
         // Initialize views
         initViews(view);
@@ -238,6 +254,16 @@ public class CreateTaskFragment extends Fragment {
                 executionTime.get(Calendar.MINUTE));
             task.setExecutionTime(executionTimeStr);
             
+            // Set userId and createdAtUserLevel for current user
+            if (authViewModel.getCurrentUser().getValue() != null) {
+                User currentUser = authViewModel.getCurrentUser().getValue();
+                task.setUserId(currentUser.getUid());
+                task.setCreatedAtUserLevel(currentUser.getLevel());
+            } else {
+                Toast.makeText(requireContext(), "Niste ulogovani!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            
             // XP will be calculated in TaskService based on quotas
 
             // Create task through ViewModel
@@ -286,6 +312,16 @@ public class CreateTaskFragment extends Fragment {
                 executionTime.get(Calendar.HOUR_OF_DAY), 
                 executionTime.get(Calendar.MINUTE));
             task.setExecutionTime(executionTimeStr);
+            
+            // Set userId and createdAtUserLevel for current user
+            if (authViewModel.getCurrentUser().getValue() != null) {
+                User currentUser = authViewModel.getCurrentUser().getValue();
+                task.setUserId(currentUser.getUid());
+                task.setCreatedAtUserLevel(currentUser.getLevel());
+            } else {
+                Toast.makeText(requireContext(), "Niste ulogovani!", Toast.LENGTH_SHORT).show();
+                return;
+            }
             
             // XP will be calculated in TaskService based on quotas
             

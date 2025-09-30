@@ -41,6 +41,10 @@ public class Task {
     private String executionTime;
     private long completedAt;
     private Integer parentTaskId; // null za jednokratne i prvo ponavljanje, ID parent taska za ostala ponavljanja
+    private String userId; // Firebase UID trenutno ulogovanog korisnika
+    private int createdAtUserLevel; // Nivo korisnika kada je task kreiran
+    private int completedAtUserLevel; // Nivo korisnika kada je task završen
+    private boolean quotaExceeded; // Da li je task prešao kvotu (ne računa se u procenat uspešnosti)
     
     public Task() {
         this.status = TaskStatus.ACTIVE;
@@ -214,5 +218,37 @@ public class Task {
     
     public void setParentTaskId(Integer parentTaskId) {
         this.parentTaskId = parentTaskId;
+    }
+    
+    public String getUserId() {
+        return userId;
+    }
+    
+    public void setUserId(String userId) {
+        this.userId = userId;
+    }
+    
+    public int getCreatedAtUserLevel() {
+        return createdAtUserLevel;
+    }
+    
+    public void setCreatedAtUserLevel(int createdAtUserLevel) {
+        this.createdAtUserLevel = createdAtUserLevel;
+    }
+    
+    public int getCompletedAtUserLevel() {
+        return completedAtUserLevel;
+    }
+    
+    public void setCompletedAtUserLevel(int completedAtUserLevel) {
+        this.completedAtUserLevel = completedAtUserLevel;
+    }
+    
+    public boolean isQuotaExceeded() {
+        return quotaExceeded;
+    }
+    
+    public void setQuotaExceeded(boolean quotaExceeded) {
+        this.quotaExceeded = quotaExceeded;
     }
 }

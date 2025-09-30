@@ -12,6 +12,7 @@ public class TaskCategory {
     private String name;
     private String color; // hex boja
     private long createdAt;
+    private String userId; // Firebase UID korisnika koji je kreirao kategoriju
     
 
     public TaskCategory() {
@@ -37,6 +38,9 @@ public class TaskCategory {
     
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
+    
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
     
 
     public boolean isValidColor() {

@@ -43,12 +43,50 @@ public class DatabaseModule {
             database.execSQL("ALTER TABLE tasks ADD COLUMN parentTaskId INTEGER");
         }
     };
+    
+    static final Migration MIGRATION_8_9 = new Migration(8, 9) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE tasks ADD COLUMN userId TEXT");
+            // Delete all existing tasks since they don't have userId
+            database.execSQL("DELETE FROM tasks");
+        }
+    };
+    
+    static final Migration MIGRATION_9_10 = new Migration(9, 10) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE task_categories ADD COLUMN userId TEXT");
+            // Delete all existing categories since they don't have userId
+            database.execSQL("DELETE FROM task_categories");
+        }
+    };
+    
+    static final Migration MIGRATION_10_11 = new Migration(10, 11) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            // Add createdAtUserLevel column with default value 1 (assuming existing tasks were created at level 1)
+            database.execSQL("ALTER TABLE tasks ADD COLUMN createdAtUserLevel INTEGER NOT NULL DEFAULT 1");
+            
+            // Add completedAtUserLevel column with default value 1 (for completed tasks, assume completed at level 1)
+            database.execSQL("ALTER TABLE tasks ADD COLUMN completedAtUserLevel INTEGER NOT NULL DEFAULT 1");
+        }
+    };
+    
+    // Migration from version 11 to 12 - add quotaExceeded column to Task table
+    static final Migration MIGRATION_11_12 = new Migration(11, 12) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            // Add quotaExceeded column with default value 0 (false)
+            database.execSQL("ALTER TABLE tasks ADD COLUMN quotaExceeded INTEGER NOT NULL DEFAULT 0");
+        }
+    };
 
     @Provides
     @Singleton
     public AppDatabase provideDatabase(Application app) {
         return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker_v2.db")
-                .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .fallbackToDestructiveMigration()  //KAD MIGRACIJA NE USPIJE BRISI BAZU I KRIRAJ NOVU
                 .allowMainThreadQueries() // Za debug
                 .build();

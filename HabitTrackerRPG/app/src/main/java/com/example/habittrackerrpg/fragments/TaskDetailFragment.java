@@ -17,6 +17,8 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.Task;
+import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
 
 import java.text.SimpleDateFormat;
@@ -31,6 +33,7 @@ public class TaskDetailFragment extends Fragment {
     private static final String ARG_TASK_ID = "task_id";
     
     private TaskViewModel taskViewModel;
+    private AuthViewModel authViewModel;
     private Task currentTask;
     
     private TextView textViewTaskName;
@@ -68,8 +71,9 @@ public class TaskDetailFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         
-        // Initialize ViewModel
+        // Initialize ViewModels
         taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
         
         // Initialize views
         initViews(view);
@@ -199,14 +203,17 @@ public class TaskDetailFragment extends Fragment {
     private void completeTask() {
         if (currentTask == null) return;
         
-        taskViewModel.completeTask(currentTask).observe(getViewLifecycleOwner(), success -> {
-            if (success != null && success) {
-                Toast.makeText(requireContext(), "Zadatak označen kao završen!", Toast.LENGTH_SHORT).show();
-                updateUI();
+        User currentUser = authViewModel.getCurrentUser().getValue();
+        if (currentUser != null) {
+            taskViewModel.completeTask(currentTask, currentUser.getLevel()).observe(getViewLifecycleOwner(), success -> {
+                if (success != null && success) {
+                    Toast.makeText(requireContext(), "Zadatak označen kao završen!", Toast.LENGTH_SHORT).show();
+                    updateUI();
             } else {
                 Toast.makeText(requireContext(), "Greška pri označavanju zadatka", Toast.LENGTH_SHORT).show();
             }
         });
+        }
     }
     
     private void cancelTask() {

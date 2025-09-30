@@ -17,6 +17,12 @@ import java.util.List;
 public interface TaskDao {
     
 
+    @Query("SELECT * FROM tasks WHERE userId = :userId ORDER BY createdAt DESC")
+    LiveData<List<Task>> getAllTasksByUser(String userId);
+    
+    @Query("SELECT * FROM tasks WHERE userId = :userId ORDER BY createdAt DESC")
+    List<Task> getAllTasksByUserSync(String userId);
+    
     @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
     LiveData<List<Task>> getAllTasks();
     
@@ -50,6 +56,18 @@ public interface TaskDao {
     @Query("SELECT * FROM tasks WHERE status = :status ORDER BY createdAt DESC")
     List<Task> getTasksByStatusSync(TaskStatus status);
     
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND status = 'ACTIVE' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getActiveTasksByUser(String userId);
+    
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND status = 'COMPLETED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getCompletedTasksByUser(String userId);
+    
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND status = 'CANCELLED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getCancelledTasksByUser(String userId);
+    
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND status = 'PAUSED' ORDER BY createdAt DESC")
+    LiveData<List<Task>> getPausedTasksByUser(String userId);
+    
     @Query("SELECT * FROM tasks WHERE status = 'ACTIVE' ORDER BY createdAt DESC")
     LiveData<List<Task>> getActiveTasks();
     
@@ -70,6 +88,12 @@ public interface TaskDao {
     LiveData<List<Task>> getTasksByCategoryAndStatus(int categoryId, TaskStatus status);
     
 
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND isRecurring = 1 ORDER BY createdAt DESC")
+    LiveData<List<Task>> getRecurringTasksByUser(String userId);
+    
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND isRecurring = 0 ORDER BY createdAt DESC")
+    LiveData<List<Task>> getOneTimeTasksByUser(String userId);
+    
     @Query("SELECT * FROM tasks WHERE isRecurring = 1 ORDER BY createdAt DESC")
     LiveData<List<Task>> getRecurringTasks();
     
@@ -157,4 +181,14 @@ public interface TaskDao {
     
     @Query("SELECT COUNT(*) FROM tasks WHERE status = 'PAUSED'")
     int getPausedTaskCount();
+    
+    // New queries for level-based task success rate calculation (excluding quota exceeded tasks)
+    @Query("SELECT COUNT(*) FROM tasks WHERE userId = :userId AND completedAtUserLevel = :level AND status = 'COMPLETED' AND quotaExceeded = 0")
+    int getCompletedTasksInLevel(String userId, int level);
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE userId = :userId AND createdAtUserLevel = :level AND status IN ('ACTIVE', 'COMPLETED', 'INCOMPLETE') AND quotaExceeded = 0")
+    int getCreatedTasksInLevel(String userId, int level);
+    
+    @Query("SELECT COUNT(*) FROM tasks WHERE userId = :userId AND completedAtUserLevel = :level AND createdAtUserLevel < :level AND status = 'COMPLETED' AND quotaExceeded = 0")
+    int getCompletedInLevelFromPreviousLevels(String userId, int level);
 }

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/boss_screen_background"
+    android:background="@drawable/boss_screen_background">
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:padding="16dp">
 
     <LinearLayout
@@ -156,3 +160,61 @@
     </LinearLayout>
 
 </ScrollView>
+
+<!-- Chest Result Overlay (hidden by default) -->
+<LinearLayout
+    android:id="@+id/chestResultOverlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="#80000000"
+    android:visibility="gone">
+
+    <!-- Chest Animation -->
+    <ImageView
+        android:id="@+id/chestImageView"
+        android:layout_width="200dp"
+        android:layout_height="200dp"
+        android:layout_marginBottom="24dp"
+        android:src="@drawable/chest_closed"
+        android:scaleType="fitCenter" />
+
+    <!-- Coins Reward -->
+    <TextView
+        android:id="@+id/coinsRewardText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="You earned 200 coins!"
+        android:textColor="@android:color/white"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp"
+        android:visibility="gone" />
+
+    <!-- Shake Instruction -->
+    <TextView
+        android:id="@+id/shakeInstructionText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Shake to open chest!"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:textStyle="italic" />
+
+    <!-- Close Button -->
+    <Button
+        android:id="@+id/closeResultButton"
+        android:layout_width="150dp"
+        android:layout_height="50dp"
+        android:layout_marginTop="24dp"
+        android:text="Continue"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:background="@drawable/attack_button_background"
+        android:visibility="gone" />
+
+</LinearLayout>
+
+</RelativeLayout>

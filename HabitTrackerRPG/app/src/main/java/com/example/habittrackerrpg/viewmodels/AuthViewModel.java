@@ -138,7 +138,7 @@ public class AuthViewModel extends ViewModel {
     }
 
     private User createUserFromData() {
-        return new User(getUsername().getValue(), getEmail().getValue(), getSelectedAvatar());
+        return new User(getUsername().getValue(), getEmail().getValue(), String.valueOf(getSelectedAvatar()));
     }
 
     public void clearMessages() {

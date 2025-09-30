@@ -29,11 +29,13 @@ public class AuthViewModel extends ViewModel {
     private final MutableLiveData<String> username = new MutableLiveData<>();
     private final MutableLiveData<String> password = new MutableLiveData<>();
     private final MutableLiveData<String> confirmPassword = new MutableLiveData<>();
-    private int selectedAvatar = R.drawable.avatar_1;
+    private String selectedAvatar = "avatar_1";
     private final MutableLiveData<Fragment> currentFragment = new MutableLiveData<>(new LoginFragment());
     private final LiveData<String> successLoginLiveData;
     private final LiveData<String> successSignUpLiveData;
+    private final LiveData<String> successPasswordUpdateLiveData;
     private final LiveData<String> errorLiveData;
+    private final LiveData<String> errorUpdateLiveData;
     private final LiveData<User> currentUser;
     private final UserRepository userRepository;
 
@@ -43,7 +45,9 @@ public class AuthViewModel extends ViewModel {
         userRepository = new UserRepository();
         successLoginLiveData = userRepository.getSuccessLoginLiveData();
         successSignUpLiveData = userRepository.getSuccessSignUpLiveData();
+        successPasswordUpdateLiveData = userRepository.getSuccessPasswordUpdateLiveData();
         errorLiveData = userRepository.getErrorLiveData();
+        errorUpdateLiveData = userRepository.getErrorUpdateLiveData();
         currentUser = userRepository.getUserLiveData();
         userRepository.fetchCurrentUser();
     }
@@ -93,11 +97,11 @@ public class AuthViewModel extends ViewModel {
         this.currentFragment.setValue(fragment);
     }
 
-    public int getSelectedAvatar() {
+    public String getSelectedAvatar() {
         return selectedAvatar;
     }
 
-    public void setSelectedAvatar(int selectedAvatar) {
+    public void setSelectedAvatar(String selectedAvatar) {
         this.selectedAvatar = selectedAvatar;
     }
 
@@ -118,7 +122,7 @@ public class AuthViewModel extends ViewModel {
         password.setValue("");
         confirmPassword.setValue("");
         username.setValue("");
-        selectedAvatar = R.drawable.avatar_1;
+        selectedAvatar = "avatar_1";
     }
 
     public void userLoggedIn() {
@@ -137,6 +141,10 @@ public class AuthViewModel extends ViewModel {
         userRepository.signUp(createUserFromData(), getPassword().getValue(), getConfirmPassword().getValue());
     }
 
+    public void updatePassword(String oldPassword, String newPassword, String confirmNewPassword) {
+        userRepository.updatePassword(oldPassword, newPassword, confirmNewPassword);
+    }
+
     private User createUserFromData() {
         return new User(getUsername().getValue(), getEmail().getValue(), getSelectedAvatar());
     }
@@ -147,5 +155,13 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<User> getCurrentUser() {
         return currentUser;
+    }
+
+    public LiveData<String> getSuccessPasswordUpdateLiveData() {
+        return successPasswordUpdateLiveData;
+    }
+
+    public LiveData<String> getErrorUpdateLiveData() {
+        return errorUpdateLiveData;
     }
 }

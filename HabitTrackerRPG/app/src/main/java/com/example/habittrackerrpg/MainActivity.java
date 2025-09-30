@@ -17,10 +17,16 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.fragments.CalendarFragment;
+import com.example.habittrackerrpg.fragments.CategoryManagementFragment;
+import com.example.habittrackerrpg.fragments.CreateTaskFragment;
+import com.example.habittrackerrpg.fragments.ProfileFragment;
+import com.example.habittrackerrpg.fragments.TaskListFragment;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
@@ -59,7 +65,10 @@ public class MainActivity extends AppCompatActivity {
         // Load default fragment
         if (savedInstanceState == null) {
             Log.d(TAG, "Učitavam TaskListFragment");
-            loadFragment(new com.example.habittrackerrpg.fragments.TaskListFragment());
+            getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new com.example.habittrackerrpg.fragments.TaskListFragment())
+                    .commit();
         }
 
         // Process auto-incomplete tasks on app start
@@ -78,8 +87,16 @@ public class MainActivity extends AppCompatActivity {
         progress_overlay.setVisibility(View.VISIBLE);
         progressBar.setVisibility(View.VISIBLE);
 
-        // Check if user is authenticated
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+
+        authViewModel.isLoggedIn().observe(this, isLoggedIn -> {
+            if (isLoggedIn != null && !isLoggedIn) {
+                // Navigate to MainActivity
+                startActivity(new android.content.Intent(this, AuthActivity.class));
+                finish();
+            }
+        });
+        // Check if user is authenticated
         authViewModel.getCurrentUser().observe(this, user -> {
             progress_overlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);
@@ -150,9 +167,12 @@ public class MainActivity extends AppCompatActivity {
                 popup.getMenu().add(getString(R.string.Logout));
                 popup.setOnMenuItemClickListener(menuItem -> {
                     if (menuItem.getTitle().equals(getString(R.string.Profile))) {
-                        Intent intent = new Intent(MainActivity.this, AuthActivity.class);
-                        startActivity(intent);
-                        finish();
+                        ProfileFragment fragment1 = ProfileFragment.newInstance(authViewModel.getCurrentUser().getValue().getUid());
+                        getSupportFragmentManager()
+                                .beginTransaction()
+                                .replace(R.id.fragmentContainer, fragment1)
+                                .addToBackStack(null)
+                                .commit();
                     } else if (menuItem.getTitle().equals(getString(R.string.Logout))) {
                         FirebaseAuth.getInstance().signOut();
                         Intent intent = new Intent(this, AuthActivity.class);
@@ -178,6 +198,7 @@ public class MainActivity extends AppCompatActivity {
         getSupportFragmentManager()
                 .beginTransaction()
                 .replace(R.id.fragmentContainer, fragment)
+                .addToBackStack(null)
                 .commit();
     }
 

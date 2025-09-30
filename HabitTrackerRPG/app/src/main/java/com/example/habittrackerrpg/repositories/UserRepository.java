@@ -2,6 +2,7 @@ package com.example.habittrackerrpg.repositories;
 
 import android.util.Log;
 
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.habittrackerrpg.models.User;
@@ -20,7 +21,9 @@ public class UserRepository {
     private final MutableLiveData<User> userLiveData;
     private final MutableLiveData<String> successLoginLiveData;
     private final MutableLiveData<String> successSignUpLiveData;
+    private final MutableLiveData<String> successPasswordUpdateLiveData;
     private final MutableLiveData<String> errorLiveData;
+    private final MutableLiveData<String> errorUpdateLiveData;
     private final FirebaseFirestore db;
 
     public UserRepository() {
@@ -28,7 +31,9 @@ public class UserRepository {
         userLiveData = new MutableLiveData<>();
         successLoginLiveData = new MutableLiveData<>();
         successSignUpLiveData = new MutableLiveData<>();
+        successPasswordUpdateLiveData = new MutableLiveData<>();
         errorLiveData = new MutableLiveData<>();
+        errorUpdateLiveData = new MutableLiveData<>();
         db = FirebaseFirestore.getInstance();
     }
 
@@ -60,6 +65,48 @@ public class UserRepository {
         } else {
             errorLiveData.setValue("No authenticated user.");
         }
+    }
+
+    public void updatePassword(String oldPassword, String newPassword, String confirmNewPassword) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null || fUser.getEmail() == null) {
+            errorUpdateLiveData.setValue("No authenticated user.");
+            return;
+        }
+        if (oldPassword.isEmpty() || newPassword.isEmpty() || confirmNewPassword.isEmpty()) {
+            errorUpdateLiveData.setValue("All password fields are required.");
+            return;
+        }
+        if (!newPassword.equals(confirmNewPassword)) {
+            errorUpdateLiveData.setValue("New passwords do not match.");
+            return;
+        }
+        if (newPassword.length() < 6) {
+            errorUpdateLiveData.setValue("New password must be at least 6 characters long.");
+            return;
+        }
+
+        // Re-authenticate user
+        auth.signInWithEmailAndPassword(fUser.getEmail(), oldPassword).addOnCompleteListener(authTask -> {
+            if (authTask.isSuccessful()) {
+                // Update password
+                fUser.updatePassword(newPassword).addOnCompleteListener(updateTask -> {
+                    if (updateTask.isSuccessful()) {
+                        successPasswordUpdateLiveData.setValue("Password updated successfully.");
+                    } else {
+                        Exception e = updateTask.getException();
+                        errorUpdateLiveData.setValue("Error updating password: " + (e != null ? e.getMessage() : "Unknown error"));
+                    }
+                });
+            } else {
+                Exception e = authTask.getException();
+                if (e instanceof FirebaseAuthInvalidCredentialsException) {
+                    errorUpdateLiveData.setValue("Old password is incorrect.");
+                } else {
+                    errorUpdateLiveData.setValue("Error re-authenticating: " + (e != null ? e.getMessage() : "Unknown error"));
+                }
+            }
+        });
     }
 
     public void login(String email, String password) {
@@ -250,7 +297,7 @@ public class UserRepository {
         if (password.length() < 6) {
             return "Password must be at least 6 characters long.";
         }
-        if (user.getAvatar() == -1) {
+        if (user.getAvatar().isBlank()) {
             return "Please select an avatar.";
         }
         return null; // No errors
@@ -276,5 +323,13 @@ public class UserRepository {
         successLoginLiveData.setValue(null);
         successSignUpLiveData.setValue(null);
         errorLiveData.setValue(null);
+    }
+
+    public LiveData<String> getSuccessPasswordUpdateLiveData() {
+        return successPasswordUpdateLiveData;
+    }
+
+    public LiveData<String> getErrorUpdateLiveData() {
+        return errorUpdateLiveData;
     }
 }

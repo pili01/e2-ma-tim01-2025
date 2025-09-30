@@ -11,14 +11,14 @@ public class User {
     private int XP;
     private int PP;
     private int coins;
-    private int avatar;
+    private String avatar;
     private Date createdAt;
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
     }
 
-    public User(String username, String email, int avatar) {
+    public User(String username, String email, String avatar) {
         this.uid = uid;
         this.username = username;
         this.email = email;
@@ -55,7 +55,7 @@ public class User {
     public int getCoins() {
         return coins;
     }
-    public int getAvatar() {
+    public String getAvatar() {
         return avatar;
     }
     public Date getCreatedAt() {
@@ -94,7 +94,7 @@ public class User {
         this.coins = coins;
     }
 
-    public void setAvatar(int avatar) {
+    public void setAvatar(String avatar) {
         this.avatar = avatar;
     }
 

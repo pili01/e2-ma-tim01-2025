@@ -139,11 +139,10 @@ public class SignUpFragment extends Fragment {
         usernameInput.setText(authViewModel.getUsername().getValue());
         usernameInput.addTextChangedListener(new LambdaTextWatcher(text -> authViewModel.setUsername(text)));
 
-        avatar.setImageResource(
-                authViewModel.getSelectedAvatar() != -1 ?
-                        authViewModel.getSelectedAvatar() :
-                        R.drawable.avatar_1
-        );
+        String avatarName = authViewModel.getSelectedAvatar();
+        int resId = getResources().getIdentifier(avatarName, "drawable", requireContext().getPackageName());
+
+        avatar.setImageResource(resId == 0 ? R.drawable.avatar_1 : resId);
     }
 
     private void addFocusListeners() {
@@ -185,32 +184,32 @@ public class SignUpFragment extends Fragment {
 
         // Klik događaji
         avatar1.setOnClickListener(v -> {
-            authViewModel.setSelectedAvatar(R.drawable.avatar_1);
-            avatar.setImageResource(authViewModel.getSelectedAvatar());
+            authViewModel.setSelectedAvatar("avatar_1");
+            avatar.setImageResource(R.drawable.avatar_1);
             dialog.dismiss();
         });
 
         avatar2.setOnClickListener(v -> {
-            authViewModel.setSelectedAvatar(R.drawable.avatar_2);
-            avatar.setImageResource(authViewModel.getSelectedAvatar());
+            authViewModel.setSelectedAvatar("avatar_2");
+            avatar.setImageResource(R.drawable.avatar_2);
             dialog.dismiss();
         });
 
         avatar3.setOnClickListener(v -> {
-            authViewModel.setSelectedAvatar(R.drawable.avatar_3);
-            avatar.setImageResource(authViewModel.getSelectedAvatar());
+            authViewModel.setSelectedAvatar("avatar_3");
+            avatar.setImageResource(R.drawable.avatar_3);
             dialog.dismiss();
         });
 
         avatar4.setOnClickListener(v -> {
-            authViewModel.setSelectedAvatar(R.drawable.avatar_4);
-            avatar.setImageResource(authViewModel.getSelectedAvatar());
+            authViewModel.setSelectedAvatar("avatar_4");
+            avatar.setImageResource(R.drawable.avatar_4);
             dialog.dismiss();
         });
 
         avatar5.setOnClickListener(v -> {
-            authViewModel.setSelectedAvatar(R.drawable.avatar_5);
-            avatar.setImageResource(authViewModel.getSelectedAvatar());
+            authViewModel.setSelectedAvatar("avatar_5");
+            avatar.setImageResource(R.drawable.avatar_5);
             dialog.dismiss();
         });
 

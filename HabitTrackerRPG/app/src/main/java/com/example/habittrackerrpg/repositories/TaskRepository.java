@@ -1,5 +1,9 @@
 package com.example.habittrackerrpg.repositories;
 
+import static android.content.ContentValues.TAG;
+
+import android.util.Log;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
@@ -26,6 +30,14 @@ public class TaskRepository {
     }
     
     // Basic CRUD operations
+    public LiveData<List<Task>> getAllTasksByUser(String userId) {
+        return taskDao.getAllTasksByUser(userId);
+    }
+    
+    public List<Task> getAllTasksByUserSync(String userId) {
+        return taskDao.getAllTasksByUserSync(userId);
+    }
+    
     public LiveData<List<Task>> getAllTasks() {
         return taskDao.getAllTasks();
     }
@@ -84,6 +96,22 @@ public class TaskRepository {
         return taskDao.getTasksByStatusSync(status);
     }
     
+    public LiveData<List<Task>> getActiveTasksByUser(String userId) {
+        return taskDao.getActiveTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getCompletedTasksByUser(String userId) {
+        return taskDao.getCompletedTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getCancelledTasksByUser(String userId) {
+        return taskDao.getCancelledTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getPausedTasksByUser(String userId) {
+        return taskDao.getPausedTasksByUser(userId);
+    }
+    
     public LiveData<List<Task>> getActiveTasks() {
         return taskDao.getActiveTasks();
     }
@@ -110,6 +138,14 @@ public class TaskRepository {
     }
     
     // Recurring tasks
+    public LiveData<List<Task>> getRecurringTasksByUser(String userId) {
+        return taskDao.getRecurringTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getOneTimeTasksByUser(String userId) {
+        return taskDao.getOneTimeTasksByUser(userId);
+    }
+    
     public LiveData<List<Task>> getRecurringTasks() {
         return taskDao.getRecurringTasks();
     }
@@ -175,10 +211,11 @@ public class TaskRepository {
     }
     
     // Task completion with status update
-    public void completeTask(Task task) {
+    public void completeTask(Task task, int currentUserLevel) {
         executor.execute(() -> {
             task.setStatus(TaskStatus.COMPLETED);
             task.setCompletedAt(System.currentTimeMillis()); // Set completion timestamp
+            task.setCompletedAtUserLevel(currentUserLevel); // Set level when completed
             taskDao.updateTask(task);
         });
     }
@@ -300,5 +337,18 @@ public class TaskRepository {
     
     public void updateTasksStatus(TaskStatus oldStatus, TaskStatus newStatus) {
         executor.execute(() -> taskDao.updateTasksStatus(oldStatus, newStatus));
+    }
+    
+    // Level-based task counting methods
+    public int getCompletedTasksInLevel(String userId, int level) {
+        return taskDao.getCompletedTasksInLevel(userId, level);
+    }
+    
+    public int getCreatedTasksInLevel(String userId, int level) {
+        return taskDao.getCreatedTasksInLevel(userId, level);
+    }
+    
+    public int getCompletedInLevelFromPreviousLevels(String userId, int level) {
+        return taskDao.getCompletedInLevelFromPreviousLevels(userId, level);
     }
 }

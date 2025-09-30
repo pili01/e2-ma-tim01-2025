@@ -16,7 +16,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.adapters.TaskAdapter;
 import com.example.habittrackerrpg.models.Task;
+import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 
 import java.util.List;
 
@@ -26,6 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint;
 public class OneTimeTasksFragment extends Fragment {
 
     private TaskViewModel taskViewModel;
+    private AuthViewModel authViewModel;
     private RecyclerView recyclerViewTasks;
     private TaskAdapter taskAdapter;
 
@@ -41,6 +44,19 @@ public class OneTimeTasksFragment extends Fragment {
         
         // Initialize ViewModel
         taskViewModel = new ViewModelProvider(requireActivity()).get(TaskViewModel.class);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
+        
+        // Set current user ID (just store it, don't change existing logic)
+        if (authViewModel.getCurrentUser().getValue() != null) {
+            taskViewModel.setCurrentUserId(authViewModel.getCurrentUser().getValue().getUid());
+        }
+        
+        // Observe user changes
+        authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), user -> {
+            if (user != null) {
+                taskViewModel.setCurrentUserId(user.getUid());
+            }
+        });
         
         // Initialize views
         initViews(view);
@@ -66,13 +82,16 @@ public class OneTimeTasksFragment extends Fragment {
 
             @Override
             public void onTaskComplete(Task task) {
-                taskViewModel.completeTask(task).observe(getViewLifecycleOwner(), success -> {
-                    if (success != null && success) {
-                        Toast.makeText(requireContext(), "Zadatak označen kao završen!", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(requireContext(), "Greška pri označavanju zadatka", Toast.LENGTH_SHORT).show();
-                    }
-                });
+                User currentUser = authViewModel.getCurrentUser().getValue();
+                if (currentUser != null) {
+                    taskViewModel.completeTask(task, currentUser.getLevel()).observe(getViewLifecycleOwner(), success -> {
+                        if (success != null && success) {
+                            Toast.makeText(requireContext(), "Zadatak označen kao završen!", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(requireContext(), "Greška pri označavanju zadatka", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
             }
 
             @Override

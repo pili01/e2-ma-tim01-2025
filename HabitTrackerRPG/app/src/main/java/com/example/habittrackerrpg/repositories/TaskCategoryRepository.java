@@ -31,6 +31,14 @@ public class TaskCategoryRepository {
         return categoryDao.getAllCategories();
     }
     
+    public LiveData<List<TaskCategory>> getAllCategoriesByUser(String userId) {
+        return categoryDao.getAllCategoriesByUser(userId);
+    }
+    
+    public List<TaskCategory> getAllCategoriesByUserSync(String userId) {
+        return categoryDao.getAllCategoriesByUserSync(userId);
+    }
+    
     public LiveData<TaskCategory> getCategoryById(int id) {
         return categoryDao.getCategoryById(id);
     }

@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.models.TaskCategory;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,7 @@ import dagger.hilt.android.AndroidEntryPoint;
 public class CategoryManagementFragment extends Fragment {
     
     private TaskViewModel taskViewModel;
+    private AuthViewModel authViewModel;
     private RecyclerView recyclerViewCategories;
     private CategoryAdapter categoryAdapter;
     private Button buttonAddCategory;
@@ -49,6 +51,19 @@ public class CategoryManagementFragment extends Fragment {
         
         // Initialize ViewModel
         taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
+        
+        // Set current user ID
+        if (authViewModel.getCurrentUser().getValue() != null) {
+            taskViewModel.setCurrentUserId(authViewModel.getCurrentUser().getValue().getUid());
+        }
+        
+        // Observe user changes
+        authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), user -> {
+            if (user != null) {
+                taskViewModel.setCurrentUserId(user.getUid());
+            }
+        });
         
         // Initialize views
         initViews(view);

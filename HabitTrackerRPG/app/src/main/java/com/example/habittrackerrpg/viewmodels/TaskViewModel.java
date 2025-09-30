@@ -28,9 +28,12 @@ public class TaskViewModel extends ViewModel {
     
 
     private final TaskService taskService;
+    private String currentUserId; // Firebase UID trenutno ulogovanog korisnika
 
-    private final LiveData<List<Task>> allTasks;
+    private MutableLiveData<List<Task>> allTasks;
+    private LiveData<List<Task>> currentTasks; // Current task source (all tasks or user-specific)
     private final LiveData<List<TaskCategory>> allCategories;
+    private LiveData<List<TaskCategory>> currentCategories; // Current category source (all categories or user-specific)
     
 
     private final MutableLiveData<Set<String>> selectedCategoryIds = new MutableLiveData<>(new HashSet<>());
@@ -52,9 +55,11 @@ public class TaskViewModel extends ViewModel {
     public TaskViewModel(TaskService taskService) {
         this.taskService = taskService;
         
-        // Get data from services
-        this.allTasks = taskService.getAllTasks();
+        // Get data from services - will be updated when userId is set
+        this.allTasks = new MutableLiveData<>();
+        this.currentTasks = allTasks; // Initially use all tasks
         this.allCategories = taskService.getAllCategories();
+        this.currentCategories = allCategories; // Initially use all categories
         
         // Set up MediatorLiveData to react to changes in any filter or data source
         filteredTasks.addSource(allTasks, tasks -> applyFilters());
@@ -89,10 +94,43 @@ public class TaskViewModel extends ViewModel {
         applyRecurringTasksFilter();
     }
     
+    public void setCurrentUserId(String userId) {
+        Log.d(TAG, "setCurrentUserId called with userId: " + userId);
+        this.currentUserId = userId;
+        // Update currentTasks and currentCategories to use user-specific data
+        if (userId != null) {
+            // Remove old sources
+            filteredTasks.removeSource(currentTasks);
+            oneTimeTasks.removeSource(currentTasks);
+            recurringTasks.removeSource(currentTasks);
+            
+            // Add new sources with user-specific data
+            this.currentTasks = taskService.getAllTasksByUser(userId);
+            this.currentCategories = taskService.getAllCategoriesByUser(userId);
+            Log.d(TAG, "Added user-specific task and category sources for userId: " + userId);
+            
+            // Set up observer to update allTasks when user tasks change
+            taskService.getAllTasksByUser(userId).observeForever(tasks -> {
+                if (tasks != null) {
+                    allTasks.setValue(tasks);
+                }
+            });
+            
+            filteredTasks.addSource(currentTasks, tasks -> applyFilters());
+            oneTimeTasks.addSource(currentTasks, tasks -> applyOneTimeTasksFilter());
+            recurringTasks.addSource(currentTasks, tasks -> applyRecurringTasksFilter());
+        }
+    }
+    
+    public String getCurrentUserId() {
+        return currentUserId;
+    }
+    
     // Core filtering logic
     private void applyFilters() {
-        List<Task> currentTasks = allTasks.getValue();
-        if (currentTasks == null) {
+        List<Task> tasks = currentTasks.getValue();
+        Log.d(TAG, "applyFilters called - currentUserId: " + currentUserId + ", tasks count: " + (tasks != null ? tasks.size() : 0));
+        if (tasks == null) {
             filteredTasks.setValue(List.of());
             return;
         }
@@ -107,7 +145,7 @@ public class TaskViewModel extends ViewModel {
         Boolean showOnlyCurrentAndFuture = this.showOnlyCurrentAndFuture.getValue();
         
         // Apply filters using Stream API
-        List<Task> filteredList = currentTasks.stream()
+        List<Task> filteredList = tasks.stream()
                 .filter(task -> {
                     // Category filter
                     boolean categoryMatches = catIds == null || catIds.isEmpty() || 
@@ -165,13 +203,13 @@ public class TaskViewModel extends ViewModel {
                 .collect(Collectors.toList());
         
         filteredTasks.setValue(filteredList);
-        Log.d(TAG, "Applied filters. Filtered " + currentTasks.size() + " tasks to " + filteredList.size());
+        Log.d(TAG, "Applied filters. Filtered " + tasks.size() + " tasks to " + filteredList.size());
     }
     
     // Filter logic for one-time tasks only
     private void applyOneTimeTasksFilter() {
-        List<Task> currentTasks = allTasks.getValue();
-        if (currentTasks == null) {
+        List<Task> tasks = currentTasks.getValue();
+        if (tasks == null) {
             oneTimeTasks.setValue(List.of());
             return;
         }
@@ -185,7 +223,7 @@ public class TaskViewModel extends ViewModel {
         Boolean showOnlyCurrentAndFuture = this.showOnlyCurrentAndFuture.getValue();
         
         // Apply filters using Stream API - ONLY ONE-TIME TASKS
-        List<Task> filteredList = currentTasks.stream()
+        List<Task> filteredList = tasks.stream()
                 .filter(task -> !task.isRecurring()) // Only one-time tasks
                 .filter(task -> {
                     // Category filter
@@ -224,13 +262,13 @@ public class TaskViewModel extends ViewModel {
                 .collect(Collectors.toList());
         
         oneTimeTasks.setValue(filteredList);
-        Log.d(TAG, "Applied one-time tasks filter. Filtered " + currentTasks.size() + " tasks to " + filteredList.size());
+        Log.d(TAG, "Applied one-time tasks filter. Filtered " + tasks.size() + " tasks to " + filteredList.size());
     }
     
     // Filter logic for recurring tasks only
     private void applyRecurringTasksFilter() {
-        List<Task> currentTasks = allTasks.getValue();
-        if (currentTasks == null) {
+        List<Task> tasks = currentTasks.getValue();
+        if (tasks == null) {
             recurringTasks.setValue(List.of());
             return;
         }
@@ -244,7 +282,7 @@ public class TaskViewModel extends ViewModel {
         Boolean showOnlyCurrentAndFuture = this.showOnlyCurrentAndFuture.getValue();
         
         // Apply filters using Stream API - ONLY RECURRING TASKS
-        List<Task> filteredList = currentTasks.stream()
+        List<Task> filteredList = tasks.stream()
                 .filter(task -> task.isRecurring()) // Only recurring tasks
                 .filter(task -> {
                     // Category filter
@@ -283,7 +321,7 @@ public class TaskViewModel extends ViewModel {
                 .collect(Collectors.toList());
         
         recurringTasks.setValue(filteredList);
-        Log.d(TAG, "Applied recurring tasks filter. Filtered " + currentTasks.size() + " tasks to " + filteredList.size());
+        Log.d(TAG, "Applied recurring tasks filter. Filtered " + tasks.size() + " tasks to " + filteredList.size());
     }
     
     // Filter management methods
@@ -374,8 +412,8 @@ public class TaskViewModel extends ViewModel {
         return taskService.deleteTask(task);
     }
     
-    public LiveData<Boolean> completeTask(Task task) {
-        return taskService.completeTask(task);
+    public LiveData<Boolean> completeTask(Task task, int currentUserLevel) {
+        return taskService.completeTask(task, currentUserLevel);
     }
     
     public LiveData<Boolean> cancelTask(Task task) {
@@ -399,6 +437,11 @@ public class TaskViewModel extends ViewModel {
         return filteredTasks;
     }
     
+    public LiveData<List<Task>> getAllTasksForCalendar() {
+        // Return all tasks for current user (without date filter for calendar display)
+        return allTasks;
+    }
+    
     public LiveData<List<Task>> getOneTimeTasks() {
         return oneTimeTasks;
     }
@@ -412,7 +455,7 @@ public class TaskViewModel extends ViewModel {
     }
     
     public LiveData<List<TaskCategory>> getCategories() {
-        return allCategories;
+        return currentCategories;
     }
     
     public LiveData<Task> getTaskById(int taskId) {
@@ -425,6 +468,10 @@ public class TaskViewModel extends ViewModel {
     
     // Category management methods
     public LiveData<Boolean> createCategory(TaskCategory category) {
+        // Set userId for current user
+        if (currentUserId != null) {
+            category.setUserId(currentUserId);
+        }
         return taskService.createCategory(category);
     }
     

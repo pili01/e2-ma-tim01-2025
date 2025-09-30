@@ -59,7 +59,7 @@ public class TaskService {
     public TaskService(TaskRepository taskRepository, TaskCategoryRepository categoryRepository) {
         this.taskRepository = taskRepository;
         this.categoryRepository = categoryRepository;
-        
+
         // Initialize test categories
         initializeTestCategories();
         
@@ -151,8 +151,10 @@ public class TaskService {
                 boolean xpAwarded = XpManager.awardXpForTask(null, task, existingTasks);
                 if (xpAwarded) {
                     Log.d(TAG, "XP awarded for task: " + task.getName() + " (XP: " + task.getXpValue() + ")");
+                    task.setQuotaExceeded(false); // Task did not exceed quota
                 } else {
                     Log.d(TAG, "XP not awarded for task: " + task.getName() + " (quota exceeded)");
+                    task.setQuotaExceeded(true); // Task exceeded quota
                 }
                 
                 Log.d(TAG, "Ubacujem zadatak u bazu");
@@ -173,7 +175,7 @@ public class TaskService {
     }
     
     // Task completion with XP calculation
-    public LiveData<Boolean> completeTask(Task task) {
+    public LiveData<Boolean> completeTask(Task task, int currentUserLevel) {
         MutableLiveData<Boolean> result = new MutableLiveData<>();
         
         executor.execute(() -> {
@@ -227,10 +229,11 @@ public class TaskService {
                         return;
                     }
                 }
-                
+
+                //ovde treba da korisniku povecamo xp korisnika za xp resenog zadatka
                 // Complete task
-                taskRepository.completeTask(task);
-                
+                taskRepository.completeTask(task, currentUserLevel);
+
                 Log.d(TAG, "Task completed successfully: " + task.getName());
                 result.postValue(true);
                 
@@ -488,14 +491,49 @@ public class TaskService {
         return true;
     }
     
+    // Get all tasks by user
+    public LiveData<List<Task>> getAllTasksByUser(String userId) {
+        return taskRepository.getAllTasksByUser(userId);
+    }
+    
     // Get all tasks
     public LiveData<List<Task>> getAllTasks() {
         return taskRepository.getAllTasks();
     }
     
+    // Get tasks by user and status
+    public LiveData<List<Task>> getActiveTasksByUser(String userId) {
+        return taskRepository.getActiveTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getCompletedTasksByUser(String userId) {
+        return taskRepository.getCompletedTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getCancelledTasksByUser(String userId) {
+        return taskRepository.getCancelledTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getPausedTasksByUser(String userId) {
+        return taskRepository.getPausedTasksByUser(userId);
+    }
+    
+    // Get tasks by type and user
+    public LiveData<List<Task>> getRecurringTasksByUser(String userId) {
+        return taskRepository.getRecurringTasksByUser(userId);
+    }
+    
+    public LiveData<List<Task>> getOneTimeTasksByUser(String userId) {
+        return taskRepository.getOneTimeTasksByUser(userId);
+    }
+    
     // Get all categories
     public LiveData<List<TaskCategory>> getAllCategories() {
         return categoryRepository.getAllCategories();
+    }
+    
+    public LiveData<List<TaskCategory>> getAllCategoriesByUser(String userId) {
+        return categoryRepository.getAllCategoriesByUser(userId);
     }
     
     // Get task by ID
@@ -600,6 +638,40 @@ public class TaskService {
         return result;
     }
     
+    // Calculate task success rate for a specific level
+    public double calculateTaskSuccessRate(String userId, int level) {
+        try {
+            Log.d(TAG, "=== CALCULATING SUCCESS RATE ===");
+            Log.d(TAG, "User ID: " + userId);
+            Log.d(TAG, "Level: " + level);
+            
+            int completedInLevel = taskRepository.getCompletedTasksInLevel(userId, level);
+            int createdInLevel = taskRepository.getCreatedTasksInLevel(userId, level);
+            int completedFromPrevious = taskRepository.getCompletedInLevelFromPreviousLevels(userId, level);
+            
+            Log.d(TAG, "Completed in level " + level + ": " + completedInLevel);
+            Log.d(TAG, "Created in level " + level + ": " + createdInLevel);
+            Log.d(TAG, "Completed from previous levels: " + completedFromPrevious);
+            
+            int denominator = createdInLevel + completedFromPrevious;
+            
+            if (denominator == 0) {
+                Log.d(TAG, "No tasks found for level " + level + ", returning 0% success rate");
+                return 0.0;
+            }
+            
+            double successRate = (double) completedInLevel / denominator * 100.0;
+            Log.d(TAG, String.format("SUCCESS RATE FOR LEVEL %d: %d/%d = %.1f%%", 
+                level, completedInLevel, denominator, successRate));
+            Log.d(TAG, "=== END CALCULATION ===");
+            
+            return successRate;
+        } catch (Exception e) {
+            Log.e(TAG, "Error calculating task success rate", e);
+            return 0.0;
+        }
+    }
+    
     // Category management methods
     public LiveData<Boolean> createCategory(TaskCategory category) {
         MutableLiveData<Boolean> result = new MutableLiveData<>();
@@ -622,7 +694,7 @@ public class TaskService {
                 
                 // Check if category name already exists
                 try {
-                    List<TaskCategory> existingCategories = categoryRepository.getAllCategoriesSync();
+                    List<TaskCategory> existingCategories = categoryRepository.getAllCategoriesByUserSync(category.getUserId());
                     if (existingCategories != null) {
                         for (TaskCategory existing : existingCategories) {
                             if (existing.getName() != null && existing.getName().equalsIgnoreCase(category.getName().trim())) {

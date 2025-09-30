@@ -23,6 +23,7 @@ import com.example.habittrackerrpg.fragments.CreateTaskFragment;
 import com.example.habittrackerrpg.fragments.ProfileFragment;
 import com.example.habittrackerrpg.fragments.TaskListFragment;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+import com.example.habittrackerrpg.viewmodels.TaskViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 
@@ -37,6 +38,7 @@ public class MainActivity extends AppCompatActivity {
     private BottomNavigationView bottomNavigationView;
     private Button bossTestButton;
     private AuthViewModel authViewModel;
+    private TaskViewModel taskViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +99,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         // Check if user is authenticated
+        taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+        
         authViewModel.getCurrentUser().observe(this, user -> {
             progress_overlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);
@@ -108,6 +112,10 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 Log.d(TAG, "Korisnik je prijavljen: " + user.getEmail());
                 Log.d(TAG, "Korisnikovi podaci učitani: " + user.getAvatar() + ", " + user.getLevel() + ", " + user.getCreatedAt());
+                
+                // Set current user ID for TaskViewModel
+                taskViewModel.setCurrentUserId(user.getUid());
+                Log.d(TAG, "Set current user ID: " + user.getUid());
             }
         });
 

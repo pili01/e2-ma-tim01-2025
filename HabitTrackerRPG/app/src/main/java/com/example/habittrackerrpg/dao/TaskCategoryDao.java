@@ -19,6 +19,12 @@ public interface TaskCategoryDao {
     @Query("SELECT * FROM task_categories ORDER BY name ASC")
     LiveData<List<TaskCategory>> getAllCategories();
     
+    @Query("SELECT * FROM task_categories WHERE userId = :userId ORDER BY name ASC")
+    LiveData<List<TaskCategory>> getAllCategoriesByUser(String userId);
+    
+    @Query("SELECT * FROM task_categories WHERE userId = :userId ORDER BY name ASC")
+    List<TaskCategory> getAllCategoriesByUserSync(String userId);
+    
     @Query("SELECT * FROM task_categories WHERE id = :id")
     LiveData<TaskCategory> getCategoryById(int id);
     

@@ -80,8 +80,7 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             setupObservers();
             setupClickListeners();
             
-            // Load current boss or create one if none exists
-            bossViewModel.loadCurrentBoss();
+            // Boss will be loaded when user data is available
         } catch (Exception e) {
             Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
             e.printStackTrace();
@@ -120,6 +119,7 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         User currentUser = authViewModel.getCurrentUser().getValue();
         if (currentUser != null) {
             bossViewModel.setPlayerPowerPoints(currentUser.getPP());
+            bossViewModel.loadCurrentBossForUser(currentUser.getUid(), currentUser.getLevel());
             // Success rate will be calculated in updateTaskSuccessRate()
         } else {
             // Set default PP, success rate will be calculated when user loads
@@ -150,8 +150,8 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             if (boss != null) {
                 updateBossDisplay(boss);
             } else {
-                // If no boss exists, create one for level 1
-                bossViewModel.createBossForLevel(1);
+                // Boss will be created when user loads
+                Log.d("BossActivity", "No boss loaded yet, waiting for user data");
             }
         });
         
@@ -229,7 +229,8 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
     
     private void setupClickListeners() {
         attackButton.setOnClickListener(v -> {
-            if (bossViewModel.getRemainingAttacks() > 0) {
+            Boss currentBoss = bossViewModel.getCurrentBoss().getValue();
+            if (currentBoss != null && currentBoss.getRemainingAttempts() > 0) {
                 performAttack();
             }
         });
@@ -246,7 +247,7 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         bossHpText.setText(boss.getCurrentHp() + " / " + boss.getMaxHp() + " HP");
         
         // Update attacks remaining
-        attacksRemainingText.setText(bossViewModel.getRemainingAttacks() + " / 5");
+        attacksRemainingText.setText(boss.getRemainingAttempts() + " / 5");
         
         // Update success chance
         double successChance = bossViewModel.getTaskSuccessRate();
@@ -269,11 +270,18 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             return; // Prevent multiple attacks during animation
         }
         
+        // Get current user ID
+        User currentUser = authViewModel.getCurrentUser().getValue();
+        if (currentUser == null) {
+            Toast.makeText(this, "User not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
         isAnimating = true;
         Toast.makeText(this, "Attack performed!", Toast.LENGTH_SHORT).show();
         
         // Perform attack - animation will be handled by observer
-        bossViewModel.attackBoss();
+        bossViewModel.attackBoss(currentUser.getUid());
     }
     
     private void showVictoryMessage() {
@@ -301,6 +309,9 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             int currentLevel = currentUser.getLevel();
             
             Log.d("BossActivity", "User found: " + userId + ", level: " + currentLevel);
+            
+            // Učitaj boss za usera
+            bossViewModel.loadCurrentBossForUser(userId, currentLevel);
             
             // Calculate task success rate for previous level
             // If we're at level 1, use level 1 (no previous level exists)
@@ -357,7 +368,9 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
                     if (isShowingChestResult && !isChestOpened) {
                         // Shake to open chest
                         openChest();
-                    } else if (bossViewModel.getRemainingAttacks() > 0 && !isAnimating) {
+                    } else if (bossViewModel.getCurrentBoss().getValue() != null && 
+                               bossViewModel.getCurrentBoss().getValue().getRemainingAttempts() > 0 && 
+                               !isAnimating) {
                         // Perform attack on shake - same as button click
                         attackButton.performClick();
                     }

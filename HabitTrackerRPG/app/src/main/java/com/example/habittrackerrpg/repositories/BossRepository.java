@@ -32,10 +32,10 @@ public class BossRepository {
         });
     }
     
-    public void getBossByLevel(int level, RepositoryCallback<Boss> callback) {
+    public void getBossByUserId(String userId, RepositoryCallback<Boss> callback) {
         executor.execute(() -> {
             try {
-                Boss boss = bossDao.getBossByLevel(level);
+                Boss boss = bossDao.getBossByUserId(userId);
                 callback.onSuccess(boss);
             } catch (Exception e) {
                 callback.onError(e);
@@ -43,10 +43,10 @@ public class BossRepository {
         });
     }
     
-    public void getCurrentBoss(RepositoryCallback<Boss> callback) {
+    public void getCurrentBossForUser(String userId, RepositoryCallback<Boss> callback) {
         executor.execute(() -> {
             try {
-                Boss boss = bossDao.getCurrentBoss();
+                Boss boss = bossDao.getCurrentBossForUser(userId);
                 callback.onSuccess(boss);
             } catch (Exception e) {
                 callback.onError(e);
@@ -54,16 +54,6 @@ public class BossRepository {
         });
     }
     
-    public void getAllBosses(RepositoryCallback<List<Boss>> callback) {
-        executor.execute(() -> {
-            try {
-                List<Boss> bosses = bossDao.getAllBosses();
-                callback.onSuccess(bosses);
-            } catch (Exception e) {
-                callback.onError(e);
-            }
-        });
-    }
     
     public void updateBoss(Boss boss, RepositoryCallback<Void> callback) {
         executor.execute(() -> {
@@ -76,10 +66,10 @@ public class BossRepository {
         });
     }
     
-    public void getDefeatedBossesCount(RepositoryCallback<Integer> callback) {
+    public void getDefeatedBossesCountForUser(String userId, RepositoryCallback<Integer> callback) {
         executor.execute(() -> {
             try {
-                int count = bossDao.getDefeatedBossesCount();
+                int count = bossDao.getDefeatedBossesCountForUser(userId);
                 callback.onSuccess(count);
             } catch (Exception e) {
                 callback.onError(e);
@@ -87,12 +77,12 @@ public class BossRepository {
         });
     }
     
-    // Helper method to create boss for specific level
-    public Boss createBossForLevel(int level) {
+    // Helper method to create boss for specific user and level
+    public Boss createBossForUserAndLevel(String userId, int level) {
         int maxHp = calculateBossHp(level);
         int coinsReward = calculateCoinsReward(level);
         
-        return new Boss(level, maxHp, coinsReward);
+        return new Boss(userId, level, maxHp, coinsReward);
     }
     
     private int calculateBossHp(int level) {

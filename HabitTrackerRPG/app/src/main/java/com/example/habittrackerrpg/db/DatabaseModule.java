@@ -81,12 +81,27 @@ public class DatabaseModule {
             database.execSQL("ALTER TABLE tasks ADD COLUMN quotaExceeded INTEGER NOT NULL DEFAULT 0");
         }
     };
+    
+    // Migration from version 12 to 13 - add userId and remainingAttempts columns to Boss table
+    static final Migration MIGRATION_12_13 = new Migration(12, 13) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            // Add userId column to bosses table
+            database.execSQL("ALTER TABLE bosses ADD COLUMN userId TEXT");
+            
+            // Add remainingAttempts column with default value 5
+            database.execSQL("ALTER TABLE bosses ADD COLUMN remainingAttempts INTEGER NOT NULL DEFAULT 5");
+            
+            // Delete all existing bosses since they don't have userId
+            database.execSQL("DELETE FROM bosses");
+        }
+    };
 
     @Provides
     @Singleton
     public AppDatabase provideDatabase(Application app) {
         return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker_v2.db")
-                .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .fallbackToDestructiveMigration()  //KAD MIGRACIJA NE USPIJE BRISI BAZU I KRIRAJ NOVU
                 .allowMainThreadQueries() // Za debug
                 .build();

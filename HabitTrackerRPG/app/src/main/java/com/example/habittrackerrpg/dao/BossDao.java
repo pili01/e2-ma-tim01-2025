@@ -12,14 +12,12 @@ import java.util.List;
 @Dao
 public interface BossDao {
     
-    @Query("SELECT * FROM bosses WHERE level = :level LIMIT 1")
-    Boss getBossByLevel(int level);
+    @Query("SELECT * FROM bosses WHERE userId = :userId LIMIT 1")
+    Boss getBossByUserId(String userId);
     
-    @Query("SELECT * FROM bosses WHERE isDefeated = 0 ORDER BY level ASC LIMIT 1")
-    Boss getCurrentBoss();
+    @Query("SELECT * FROM bosses WHERE userId = :userId AND isDefeated = 0 LIMIT 1")
+    Boss getCurrentBossForUser(String userId);
     
-    @Query("SELECT * FROM bosses ORDER BY level ASC")
-    List<Boss> getAllBosses();
     
     @Insert
     void insertBoss(Boss boss);
@@ -27,9 +25,9 @@ public interface BossDao {
     @Update
     void updateBoss(Boss boss);
     
-    @Query("DELETE FROM bosses WHERE level = :level")
-    void deleteBossByLevel(int level);
+    @Query("DELETE FROM bosses WHERE userId = :userId")
+    void deleteBossByUserId(String userId);
     
-    @Query("SELECT COUNT(*) FROM bosses WHERE isDefeated = 1")
-    int getDefeatedBossesCount();
+    @Query("SELECT COUNT(*) FROM bosses WHERE userId = :userId AND isDefeated = 1")
+    int getDefeatedBossesCountForUser(String userId);
 }

@@ -8,23 +8,27 @@ public class Boss {
     @PrimaryKey(autoGenerate = true)
     private int id;
     
+    private String userId; // Boss vezan za usera
     private int level;
     private int maxHp;
     private int currentHp;
     private boolean isDefeated;
     private int coinsReward;
     private boolean hasEquipmentReward;
+    private int remainingAttempts; // Broj pokušaja koji user ima
     
     public Boss() {
     }
     
-    public Boss(int level, int maxHp, int coinsReward) {
+    public Boss(String userId, int level, int maxHp, int coinsReward) {
+        this.userId = userId;
         this.level = level;
         this.maxHp = maxHp;
         this.currentHp = maxHp;
         this.coinsReward = coinsReward;
         this.isDefeated = false;
         this.hasEquipmentReward = false;
+        this.remainingAttempts = 5; // Početno 5 pokušaja
     }
     
     // Getters and Setters
@@ -84,6 +88,22 @@ public class Boss {
         this.hasEquipmentReward = hasEquipmentReward;
     }
     
+    public String getUserId() {
+        return userId;
+    }
+    
+    public void setUserId(String userId) {
+        this.userId = userId;
+    }
+    
+    public int getRemainingAttempts() {
+        return remainingAttempts;
+    }
+    
+    public void setRemainingAttempts(int remainingAttempts) {
+        this.remainingAttempts = remainingAttempts;
+    }
+    
     // Helper methods
     public boolean isAlive() {
         return currentHp > 0;
@@ -99,6 +119,17 @@ public class Boss {
     public void reset() {
         currentHp = maxHp;
         isDefeated = false;
+        remainingAttempts = 5; // Resetuj pokušaje
+    }
+    
+    // Resetuj boss za novi nivo - novi HP i pokušaji
+    public void resetForNewLevel(int newLevel, int newMaxHp, int newCoinsReward) {
+        this.level = newLevel;
+        this.maxHp = newMaxHp;
+        this.currentHp = newMaxHp;
+        this.coinsReward = newCoinsReward;
+        this.isDefeated = false;
+        this.remainingAttempts = 5; // Resetuj pokušaje za novi nivo
     }
     
     public float getHpPercentage() {

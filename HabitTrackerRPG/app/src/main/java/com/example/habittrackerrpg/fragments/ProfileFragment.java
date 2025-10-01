@@ -97,6 +97,7 @@ public class ProfileFragment extends Fragment {
         TextView oldPasswordInput = view.findViewById(R.id.old_password_input);
         TextView newPasswordInput = view.findViewById(R.id.new_password_input);
         TextView confirmNewPasswordInput = view.findViewById(R.id.confirm_new_password_input);
+        ImageView statisticsButton = view.findViewById(R.id.statistics_icon);
 
         if (isMyProfile) {
             showPasswordChangeButton.setVisibility(View.VISIBLE);
@@ -156,6 +157,14 @@ public class ProfileFragment extends Fragment {
                 authViewModel.clearMessages();
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
             }
+        });
+
+        statisticsButton.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new StatisticsFragment())
+                    .addToBackStack(null)
+                    .commit();
         });
 
         ImageView profileImageView = view.findViewById(R.id.profile_avatar);

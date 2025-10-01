@@ -19,11 +19,13 @@ import javax.inject.Singleton;
 public class TaskCategoryRepository {
     
     private final TaskCategoryDao categoryDao;
+    private MutableLiveData<List<TaskCategory>> categoriesLiveData;
     private final Executor executor = Executors.newSingleThreadExecutor();
     
     @Inject
     public TaskCategoryRepository(TaskCategoryDao categoryDao) {
         this.categoryDao = categoryDao;
+        this.categoriesLiveData = new MutableLiveData<>();
     }
     
 
@@ -33,6 +35,13 @@ public class TaskCategoryRepository {
     
     public LiveData<List<TaskCategory>> getAllCategoriesByUser(String userId) {
         return categoryDao.getAllCategoriesByUser(userId);
+    }
+
+    public void fetchAllCategoriesByUser(String userId) {
+        executor.execute(() -> {
+            List<TaskCategory> categories = categoryDao.getAllCategoriesByUserSync(userId);
+            categoriesLiveData.postValue(categories);
+        });
     }
     
     public List<TaskCategory> getAllCategoriesByUserSync(String userId) {
@@ -171,6 +180,8 @@ public class TaskCategoryRepository {
     public boolean isValidColor(String color) {
         return color != null && color.matches("^#[0-9A-Fa-f]{6}$");
     }
-    
 
+    public MutableLiveData<List<TaskCategory>> getCategoriesLiveData() {
+        return categoriesLiveData;
+    }
 }

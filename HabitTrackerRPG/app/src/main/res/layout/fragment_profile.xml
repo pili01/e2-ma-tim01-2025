@@ -33,9 +33,10 @@
                     android:src="@mipmap/ic_launcher" />
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:orientation="vertical">
 
                     <TextView
@@ -63,6 +64,13 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="16sp" />
                 </LinearLayout>
+                <ImageView
+                    android:id="@+id/statistics_icon"
+                    android:layout_width="50dp"
+                    android:layout_height="50dp"
+                    android:contentDescription="@string/avatar"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/statistics_icon" />
             </LinearLayout>
 
             <!-- QR Code -->

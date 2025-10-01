@@ -40,4 +40,18 @@
     <string name="confirm_new_password">Potvrda lozinke</string>
     <string name="cancel">Odustani</string>
     <string name="confirm">Potvrdi</string>
+    <string name="statistics">Statistika korisnika</string>
+    <string name="active_days">Korištenja aplikacije</string>
+    <string name="longest_streak">Rješavanja zadataka</string>
+    <string name="tasks_overview">Pregled zadataka</string>
+    <string name="tasks_by_category">Završenih zadataka po kategoriji</string>
+    <string name="avg_task_difficulty_xp">Prosječna težina zadataka (XP)</string>
+    <string name="xp_last_7_days">XP (Posljednjih 7 dana)</string>
+    <string name="started">Pokrenutih</string>
+    <string name="completed">Završenih</string>
+    <string name="special_missions">Specijalne misije</string>
+    <string name="avg_task_difficulty_text">"Korisnik uglavnom rješava "</string>
+    <string name="avg_task_difficulty_text_1">zadatke</string>
+    <string name="question">\?</string>
+    <string name="streak">Najduži niz dana</string>
 </resources>

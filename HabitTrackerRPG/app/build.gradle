@@ -51,6 +51,7 @@ dependencies {
     implementation libs.firebase.functions
     implementation libs.core
     implementation libs.zxing.android.embedded
+    implementation libs.mpandroidchart
 
     
     implementation libs.room.runtime

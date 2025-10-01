@@ -21,7 +21,7 @@ import com.example.habittrackerrpg.models.TaskCategory;
         TaskCategory.class,
         Boss.class
     },
-    version = 12, // Increased version for quotaExceeded field
+    version = 13, // Increased version for boss userId and remainingAttempts fields
     exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -64,6 +64,21 @@ public abstract class AppDatabase extends RoomDatabase {
         public void migrate(SupportSQLiteDatabase database) {
             // Add quotaExceeded column with default value 0 (false)
             database.execSQL("ALTER TABLE tasks ADD COLUMN quotaExceeded INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+    
+    // Migration from version 12 to 13 - add userId and remainingAttempts columns to Boss table
+    static final Migration MIGRATION_12_13 = new Migration(12, 13) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            // Add userId column to bosses table
+            database.execSQL("ALTER TABLE bosses ADD COLUMN userId TEXT");
+            
+            // Add remainingAttempts column with default value 5
+            database.execSQL("ALTER TABLE bosses ADD COLUMN remainingAttempts INTEGER NOT NULL DEFAULT 5");
+            
+            // Delete all existing bosses since they don't have userId
+            database.execSQL("DELETE FROM bosses");
         }
     };
     

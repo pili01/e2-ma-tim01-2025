@@ -21,7 +21,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel;
 public class BossViewModel extends AndroidViewModel {
     private BossService bossService;
     private MutableLiveData<Boss> currentBoss = new MutableLiveData<>();
-    private MutableLiveData<List<Boss>> allBosses = new MutableLiveData<>();
     private MutableLiveData<Integer> defeatedBossesCount = new MutableLiveData<>();
     private MutableLiveData<Boolean> isLoading = new MutableLiveData<>();
     private MutableLiveData<String> errorMessage = new MutableLiveData<>();
@@ -29,7 +28,6 @@ public class BossViewModel extends AndroidViewModel {
     private MutableLiveData<Integer> coinsReward = new MutableLiveData<>();
     private MutableLiveData<Boolean> attackResult = new MutableLiveData<>();
     private MutableLiveData<Boolean> equipmentReward = new MutableLiveData<>();
-    private int remainingAttacks = 5;
     private int playerPowerPoints = 0;
     private double taskSuccessRate = 0.0;
     
@@ -37,16 +35,12 @@ public class BossViewModel extends AndroidViewModel {
     public BossViewModel(@NonNull Application application, BossService bossService) {
         super(application);
         this.bossService = bossService;
-        loadCurrentBoss();
     }
     
     public LiveData<Boss> getCurrentBoss() {
         return currentBoss;
     }
     
-    public LiveData<List<Boss>> getAllBosses() {
-        return allBosses;
-    }
     
     public LiveData<Integer> getDefeatedBossesCount() {
         return defeatedBossesCount;
@@ -77,7 +71,8 @@ public class BossViewModel extends AndroidViewModel {
     }
     
     public int getRemainingAttacks() {
-        return remainingAttacks;
+        Boss boss = currentBoss.getValue();
+        return boss != null ? boss.getRemainingAttempts() : 0;
     }
     
     public double getTaskSuccessRate() {
@@ -92,9 +87,14 @@ public class BossViewModel extends AndroidViewModel {
         this.taskSuccessRate = successRate;
     }
     
-    public void loadCurrentBoss() {
+    
+    public void loadCurrentBossForUser(String userId, int userLevel) {
+        if (userId == null) {
+            errorMessage.postValue("User ID is required");
+            return;
+        }
         isLoading.postValue(true);
-        bossService.getCurrentBoss(new BossRepository.RepositoryCallback<Boss>() {
+        bossService.getOrCreateBossForUser(userId, userLevel, new BossRepository.RepositoryCallback<Boss>() {
             @Override
             public void onSuccess(Boss boss) {
                 currentBoss.postValue(boss);
@@ -109,26 +109,11 @@ public class BossViewModel extends AndroidViewModel {
         });
     }
     
-    public void createBossForLevel(int level) {
-        isLoading.postValue(true);
-        bossService.createBossForLevel(level, new BossRepository.RepositoryCallback<Boss>() {
-            @Override
-            public void onSuccess(Boss boss) {
-                currentBoss.postValue(boss);
-                isLoading.postValue(false);
-            }
-            
-            @Override
-            public void onError(Exception e) {
-                errorMessage.postValue("Failed to create boss: " + e.getMessage());
-                isLoading.postValue(false);
-            }
-        });
-    }
+    // Metoda je zamenjena sa loadCurrentBossForUser
     
-    public void attackBoss() {
+    public void attackBoss(String userId) {
         Boss boss = currentBoss.getValue();
-        if (boss == null || remainingAttacks <= 0) {
+        if (boss == null || boss.getRemainingAttempts() <= 0) {
             return;
         }
         
@@ -141,19 +126,37 @@ public class BossViewModel extends AndroidViewModel {
             bossService.attackBoss(boss, damage, new BossRepository.RepositoryCallback<Boss>() {
                 @Override
                 public void onSuccess(Boss updatedBoss) {
-                    currentBoss.postValue(updatedBoss);
-                    remainingAttacks--;
-                    attackResult.postValue(true); // Successful attack
+                    // Smanji broj pokušaja
+                    updatedBoss.setRemainingAttempts(updatedBoss.getRemainingAttempts() - 1);
+                    
+                    // Ažuriraj boss u bazi sa novim brojem pokušaja
+                    bossService.updateBoss(updatedBoss, new BossRepository.RepositoryCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void result) {
+                            currentBoss.postValue(updatedBoss);
+                            attackResult.postValue(true); // Successful attack
+                        }
+                        
+                        @Override
+                        public void onError(Exception e) {
+                            errorMessage.postValue("Failed to save attack attempts: " + e.getMessage());
+                            attackResult.postValue(false);
+                        }
+                    });
                     
                     // Check if boss is defeated
                     if (bossService.isBossDefeated(updatedBoss)) {
-                        finishBattle(true);
-                    } else if (remainingAttacks <= 0) {
-                        // Check if boss took 50% damage for half reward
+                        finishBattle(true, userId);
+                    } else if (updatedBoss.getRemainingAttempts() <= 0) {
+                        // Check if boss took 50% damage for half reward (HP <= 50% of max)
                         boolean isHalfReward = updatedBoss.getHpPercentage() <= 0.5;
-                        finishBattle(false);
-                        coinsReward.postValue(bossService.calculateCoinsReward(updatedBoss, isHalfReward));
-                        equipmentReward.postValue(bossService.shouldGiveEquipmentReward() && !isHalfReward);
+                        finishBattle(false, userId);
+                        
+                        // Samo ako je boss skinuo 50% HP ili više, daj coins
+                        if (isHalfReward) {
+                            coinsReward.postValue(bossService.calculateCoinsReward(updatedBoss, isHalfReward));
+                            equipmentReward.postValue(bossService.shouldGiveEquipmentReward() && !isHalfReward);
+                        }
                     }
                 }
                 
@@ -164,48 +167,75 @@ public class BossViewModel extends AndroidViewModel {
                 }
             });
         } else {
-            remainingAttacks--;
-            attackResult.postValue(false); // Missed attack
-            if (remainingAttacks <= 0) {
-                finishBattle(false);
-            }
+            // Missed attack - smanji pokušaje
+            boss.setRemainingAttempts(boss.getRemainingAttempts() - 1);
+            
+            // ODMAH sačuvaj u bazi preko servisa
+            bossService.updateBoss(boss, new BossRepository.RepositoryCallback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                    currentBoss.postValue(boss);
+                    attackResult.postValue(false); // Missed attack
+                    if (boss.getRemainingAttempts() <= 0) {
+                        // Check if boss took 50% damage for half reward (HP <= 50% of max)
+                        boolean isHalfReward = boss.getHpPercentage() <= 0.5;
+                        finishBattle(false, userId);
+                        
+                        // Samo ako je boss skinuo 50% HP ili više, daj coins
+                        if (isHalfReward) {
+                            coinsReward.postValue(bossService.calculateCoinsReward(boss, isHalfReward));
+                            equipmentReward.postValue(bossService.shouldGiveEquipmentReward() && !isHalfReward);
+                        }
+                    }
+                }
+                
+                @Override
+                public void onError(Exception e) {
+                    errorMessage.postValue("Failed to save missed attack: " + e.getMessage());
+                    attackResult.postValue(false);
+                }
+            });
         }
     }
     
-    private void finishBattle(boolean victory) {
+    private void finishBattle(boolean victory, String userId) {
         battleResult.postValue(victory);
         if (victory) {
             Boss boss = currentBoss.getValue();
             if (boss != null) {
                 coinsReward.postValue(boss.getCoinsReward());
                 equipmentReward.postValue(bossService.shouldGiveEquipmentReward());
+                
+                // Boss je pobeden - označi ga kao defeated
+                // NE edituj ga odmah - to će se desiti kad user pređe novi nivo
+                boss.setDefeated(true);
+                bossService.updateBoss(boss, new BossRepository.RepositoryCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void result) {
+                        // Boss je označen kao defeated - user neće moći da se bori dok ne pređe nivo
+                        currentBoss.postValue(boss);
+                    }
+                    
+                    @Override
+                    public void onError(Exception e) {
+                        errorMessage.postValue("Failed to mark boss as defeated: " + e.getMessage());
+                    }
+                });
             }
         }
+        // Za poraz - boss ostaje isti, samo se označava da nema pokušaja
     }
     
     public void resetBattle() {
-        remainingAttacks = 5;
+        // Ne resetujemo pokušaje ovde - oni se čuvaju u bazi
         battleResult.postValue(null);
         coinsReward.postValue(null);
         equipmentReward.postValue(null);
     }
     
-    public void loadAllBosses() {
-        bossService.getAllBosses(new BossRepository.RepositoryCallback<List<Boss>>() {
-            @Override
-            public void onSuccess(List<Boss> bosses) {
-                allBosses.postValue(bosses);
-            }
-            
-            @Override
-            public void onError(Exception e) {
-                errorMessage.postValue("Failed to load bosses: " + e.getMessage());
-            }
-        });
-    }
     
-    public void loadDefeatedBossesCount() {
-        bossService.getDefeatedBossesCount(new BossRepository.RepositoryCallback<Integer>() {
+    public void loadDefeatedBossesCountForUser(String userId) {
+        bossService.getDefeatedBossesCountForUser(userId, new BossRepository.RepositoryCallback<Integer>() {
             @Override
             public void onSuccess(Integer count) {
                 defeatedBossesCount.postValue(count);

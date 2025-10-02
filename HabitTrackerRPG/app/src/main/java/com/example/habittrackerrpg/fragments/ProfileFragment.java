@@ -98,6 +98,7 @@ public class ProfileFragment extends Fragment {
         TextView newPasswordInput = view.findViewById(R.id.new_password_input);
         TextView confirmNewPasswordInput = view.findViewById(R.id.confirm_new_password_input);
         ImageView statisticsButton = view.findViewById(R.id.statistics_icon);
+        ImageView progressButton = view.findViewById(R.id.progress_icon);
 
         if (isMyProfile) {
             showPasswordChangeButton.setVisibility(View.VISIBLE);
@@ -167,6 +168,14 @@ public class ProfileFragment extends Fragment {
                     .commit();
         });
 
+        progressButton.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new ProgressFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
+
         ImageView profileImageView = view.findViewById(R.id.profile_avatar);
         profileImageView.setImageResource(resId == 0 ? R.drawable.avatar_1 : resId);
 
@@ -174,7 +183,7 @@ public class ProfileFragment extends Fragment {
         usernameText.setText(user.getUsername());
 
         TextView titleText = view.findViewById(R.id.profile_title);
-        titleText.setText(getString(R.string.title) + ": " + user.getTitle());
+        titleText.setText(getString(R.string.title) + user.getTitle());
 
         TextView levelText = view.findViewById(R.id.profile_level);
         levelText.setText(getString(R.string.level) + ": " + String.valueOf(user.getLevel()));

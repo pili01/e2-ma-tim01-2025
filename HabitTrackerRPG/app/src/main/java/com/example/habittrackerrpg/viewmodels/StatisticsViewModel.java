@@ -39,11 +39,11 @@ public class StatisticsViewModel extends ViewModel {
     private final LiveData<Float> averageDifficultyOfCompletedTasks;
 
     @Inject
-    public StatisticsViewModel(TaskRepository taskRepository, TaskCategoryRepository taskCategoryRepository) {
+    public StatisticsViewModel(TaskRepository taskRepository, TaskCategoryRepository taskCategoryRepository, StatisticsRepository statisticsRepository) {
         this.taskRepository = taskRepository;
         this.taskCategoryRepository = taskCategoryRepository;
         FirebaseAuth auth = FirebaseAuth.getInstance();
-        this.statisticsRepository = new StatisticsRepository();
+        this.statisticsRepository = statisticsRepository;
         this.statisticsLiveData = statisticsRepository.getStatisticsLiveData();
         this.xpProgressLiveData = statisticsRepository.getXpProgressLiveData();
         this.errorStatisticsLiveData = statisticsRepository.getErrorStatisticsLiveData();

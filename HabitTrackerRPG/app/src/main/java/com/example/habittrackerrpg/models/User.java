@@ -22,7 +22,7 @@ public class User {
         this.uid = uid;
         this.username = username;
         this.email = email;
-        this.title = "Novice";
+        this.title = "Beginner";
         this.level = 1;
         this.XP = 0;
         this.PP = 0;

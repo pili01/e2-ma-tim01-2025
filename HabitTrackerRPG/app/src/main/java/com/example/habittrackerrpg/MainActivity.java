@@ -98,9 +98,16 @@ public class MainActivity extends AppCompatActivity {
                 finish();
             }
         });
+
+        authViewModel.getUpdateUserLiveData().observe(this, updated -> {
+            if (updated != null && updated) {
+                authViewModel.fetchCurrentUser();
+                Log.d(TAG, "Korisnički podaci su ažurirani.");
+            }
+        });
         // Check if user is authenticated
         taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
-        
+
         authViewModel.getCurrentUser().observe(this, user -> {
             progress_overlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);
@@ -112,7 +119,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 Log.d(TAG, "Korisnik je prijavljen: " + user.getEmail());
                 Log.d(TAG, "Korisnikovi podaci učitani: " + user.getAvatar() + ", " + user.getLevel() + ", " + user.getCreatedAt());
-                
+
                 // Set current user ID for TaskViewModel
                 taskViewModel.setCurrentUserId(user.getUid());
                 Log.d(TAG, "Set current user ID: " + user.getUid());

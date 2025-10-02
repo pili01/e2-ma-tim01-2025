@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.models.UserProgress;
 import com.example.habittrackerrpg.models.XPProgress;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -16,6 +17,10 @@ import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.Objects;
 
+import javax.inject.Inject;
+import javax.inject.Singleton;
+
+@Singleton
 public class UserRepository {
     private static final String TAG = "UserRepository";
     private final FirebaseAuth auth;
@@ -26,9 +31,11 @@ public class UserRepository {
     private final MutableLiveData<String> successPasswordUpdateLiveData;
     private final MutableLiveData<String> errorLiveData;
     private final MutableLiveData<String> errorUpdateLiveData;
+    private final MutableLiveData<Boolean> updateUserLiveData;
     private final FirebaseFirestore db;
 
-    public UserRepository() {
+    @Inject
+    public UserRepository(StatisticsRepository statisticsRepository) {
         auth = FirebaseAuth.getInstance();
         userLiveData = new MutableLiveData<>();
         successLoginLiveData = new MutableLiveData<>();
@@ -36,11 +43,12 @@ public class UserRepository {
         successPasswordUpdateLiveData = new MutableLiveData<>();
         errorLiveData = new MutableLiveData<>();
         errorUpdateLiveData = new MutableLiveData<>();
+        updateUserLiveData = new MutableLiveData<>();
         db = FirebaseFirestore.getInstance();
-        statisticsRepository = new StatisticsRepository();
+        this.statisticsRepository = statisticsRepository;
     }
 
-    public void updateUserXp(int additionalXp) {
+    public void updateUserXp(int additionalXpForDifficulty, int additionalXpForPriority) {
         FirebaseUser fUser = auth.getCurrentUser();
         if (fUser == null) {
             errorLiveData.setValue("No authenticated user.");
@@ -53,12 +61,62 @@ public class UserRepository {
                 if (task.getResult() != null && task.getResult().exists()) {
                     User user = task.getResult().toObject(User.class);
                     if (user != null) {
-                        int newXp = user.getXP() + additionalXp;
-                        user.setXP(newXp);
+                        UserProgress progress = new UserProgress(user.getLevel(), user.getXP(), user.getPP(), user.getTitle());
+                        int additionalDifficultyXPCalculated = progress.calculateNewDifficultyForTask(additionalXpForDifficulty);
+                        int additionalPriorityXPCalculated = progress.calculateNewPriorityForTask(additionalXpForPriority);
+                        int additionalXp = additionalDifficultyXPCalculated + additionalPriorityXPCalculated;
+                        progress.addXp(additionalXp);
+
+                        user.setXP(progress.getXp());
+                        user.setPP(progress.getPp());
+                        user.setLevel(progress.getLevel());
+                        user.setTitle(progress.getTitle());
+
                         db.collection("users").document(uid).set(user).addOnCompleteListener(updateTask -> {
                             if (updateTask.isSuccessful()) {
                                 userLiveData.setValue(user);
+                                updateUserLiveData.setValue(true);
+                                Log.d(TAG, "User XP updated successfully. Added XP: " + additionalXp);
                                 statisticsRepository.updateUserXPProgress(new XPProgress(uid, additionalXp));
+                            } else {
+                                Exception e = updateTask.getException();
+                                errorLiveData.setValue("Error updating XP: " + (e != null ? e.getMessage() : "Unknown error"));
+                            }
+                        });
+                    } else {
+                        errorLiveData.setValue("Failed to parse user data.");
+                    }
+                } else {
+                    errorLiveData.setValue("User data does not exist.");
+                }
+            } else {
+                Exception e = task.getException();
+                errorLiveData.setValue("Error fetching user data: " + (e != null ? e.getMessage() : "Unknown error"));
+            }
+        });
+    }
+
+    public void updateUserCoins(int additionalCoins) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+        String uid = fUser.getUid();
+
+        db.collection("users").document(uid).get().addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                if (task.getResult() != null && task.getResult().exists()) {
+                    User user = task.getResult().toObject(User.class);
+                    if (user != null) {
+                        int newCoins = user.getCoins() + additionalCoins;
+                        user.setCoins(newCoins);
+
+                        db.collection("users").document(uid).set(user).addOnCompleteListener(updateTask -> {
+                            if (updateTask.isSuccessful()) {
+                                userLiveData.setValue(user);
+                                updateUserLiveData.setValue(true);
+                                Log.d(TAG, "User coins updated successfully. Added Coins: " + newCoins);
                             } else {
                                 Exception e = updateTask.getException();
                                 errorLiveData.setValue("Error updating XP: " + (e != null ? e.getMessage() : "Unknown error"));
@@ -371,5 +429,9 @@ public class UserRepository {
 
     public LiveData<String> getErrorUpdateLiveData() {
         return errorUpdateLiveData;
+    }
+
+    public LiveData<Boolean> getUpdateUserLiveData() {
+        return updateUserLiveData;
     }
 }

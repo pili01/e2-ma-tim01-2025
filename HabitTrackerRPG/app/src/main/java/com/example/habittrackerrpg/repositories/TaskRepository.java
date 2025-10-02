@@ -34,13 +34,13 @@ public class TaskRepository {
     private final Executor executor = Executors.newSingleThreadExecutor();
 
     @Inject
-    public TaskRepository(TaskDao taskDao) {
+    public TaskRepository(TaskDao taskDao,UserRepository userRepository,StatisticsRepository statisticsRepository) {
         this.taskDao = taskDao;
         this.taskCountsLiveData = new MutableLiveData<>();
         this.tasksCompletedByCategoryLiveData = new MutableLiveData<>();
         this.averageDifficultyOfCompletedTasks = new MutableLiveData<>();
-        this.statisticsRepository = new StatisticsRepository();
-        this.userRepository = new UserRepository();
+        this.statisticsRepository = statisticsRepository;
+        this.userRepository = userRepository;
     }
 
     // Basic CRUD operations
@@ -445,7 +445,7 @@ public class TaskRepository {
     public void taskCompletedStartStreak(TaskStatus status) {
         if (status == TaskStatus.COMPLETED) {
             statisticsRepository.markTaskAsCompleted();
-            userRepository.updateUserXp(5); // Ovdje izmjeniti vrijednost koju korisnik dobija za uradjen zadatak
+            userRepository.updateUserXp(1, 10); // Ovdje izmjeniti vrijednost koju korisnik dobija za uradjen zadatak, prva vrijednost prestavlja xp iz task za dificulty, a druga za prioritet
             Log.d(TAG, "User XP increased for completing a task.");
         }
     }

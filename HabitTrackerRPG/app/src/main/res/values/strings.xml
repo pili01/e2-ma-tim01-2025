@@ -5,7 +5,7 @@
     <string name="Email">E-mail</string>
     <string name="avatar">Avatar</string>
     <string name="level">Level</string>
-    <string name="title">Titula</string>
+    <string name="title">"Titula: "</string>
     <string name="xp">XP</string>
     <string name="PP">PP</string>
     <string name="badges">Badges</string>
@@ -54,4 +54,8 @@
     <string name="avg_task_difficulty_text_1">zadatke</string>
     <string name="question">\?</string>
     <string name="streak">Najduži niz dana</string>
+    <string name="level_progress">Napredak</string>
+    <string name="user_statistics">Statistika</string>
+    <string name="level_circle">level circle</string>
+    <string name="napredovanje_kroz_nivoe">Napredovanje kroz nivoe</string>
 </resources>

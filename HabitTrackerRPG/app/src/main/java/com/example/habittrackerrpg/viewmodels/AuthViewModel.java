@@ -22,6 +22,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.inject.Inject;
+
+import dagger.hilt.android.lifecycle.HiltViewModel;
+
+@HiltViewModel
 public class AuthViewModel extends ViewModel {
     private static final String TAG = "AuthViewModel";
     private final MutableLiveData<Boolean> isLoggedIn = new MutableLiveData<>();
@@ -37,18 +42,25 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<String> errorLiveData;
     private final LiveData<String> errorUpdateLiveData;
     private final LiveData<User> currentUser;
+    private final LiveData<Boolean> updateUserLiveData;
     private final UserRepository userRepository;
 
-    public AuthViewModel() {
+    @Inject
+    public AuthViewModel(UserRepository userRepository) {
         FirebaseAuth auth = FirebaseAuth.getInstance();
         isLoggedIn.setValue(auth.getCurrentUser() != null);
-        userRepository = new UserRepository();
+        this.userRepository = userRepository;
         successLoginLiveData = userRepository.getSuccessLoginLiveData();
         successSignUpLiveData = userRepository.getSuccessSignUpLiveData();
         successPasswordUpdateLiveData = userRepository.getSuccessPasswordUpdateLiveData();
         errorLiveData = userRepository.getErrorLiveData();
         errorUpdateLiveData = userRepository.getErrorUpdateLiveData();
         currentUser = userRepository.getUserLiveData();
+        updateUserLiveData = userRepository.getUpdateUserLiveData();
+        userRepository.fetchCurrentUser();
+    }
+
+    public void fetchCurrentUser() {
         userRepository.fetchCurrentUser();
     }
 
@@ -163,5 +175,9 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<String> getErrorUpdateLiveData() {
         return errorUpdateLiveData;
+    }
+
+    public LiveData<Boolean> getUpdateUserLiveData() {
+        return updateUserLiveData;
     }
 }

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="120dp"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:padding="8dp">
+
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_gravity="center"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/levelCircle"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:contentDescription="@string/level_circle"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:src="@drawable/level_circle_active" />
+        <ImageView
+            android:id="@+id/levelImage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:layout_constraintStart_toStartOf="@id/levelCircle"
+            app:layout_constraintEnd_toEndOf="@id/levelCircle"
+            app:layout_constraintTop_toTopOf="@id/levelCircle"
+            app:layout_constraintBottom_toBottomOf="@id/levelCircle"
+            android:contentDescription="@string/level_circle"
+            android:textAlignment="center"
+            android:src="@drawable/level_circle_inactive" />
+
+        <TextView
+            android:id="@+id/levelLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/question"
+            app:layout_constraintTop_toTopOf="@id/levelCircle"
+            app:layout_constraintStart_toEndOf="@id/levelCircle"
+            android:textColor="@color/text_primary"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginStart="10dp"
+            android:textStyle="bold"
+            android:textSize="14sp" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

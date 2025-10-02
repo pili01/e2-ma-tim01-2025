@@ -26,6 +26,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.inject.Inject;
+import javax.inject.Singleton;
+
+@Singleton
 public class StatisticsRepository {
     private static final String TAG = "StatisticsRepository";
     private final FirebaseAuth auth;
@@ -35,6 +39,7 @@ public class StatisticsRepository {
     private final LiveData<Map<String, Integer>> specialMissionsCountLiveData;
     private final FirebaseFirestore db;
 
+    @Inject
     public StatisticsRepository() {
         auth = FirebaseAuth.getInstance();
         statisticsLiveData = new MutableLiveData<>();

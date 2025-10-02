@@ -1,5 +1,7 @@
 package com.example.habittrackerrpg.services;
 
+import android.util.Log;
+
 import com.example.habittrackerrpg.models.Boss;
 import com.example.habittrackerrpg.repositories.BossRepository;
 
@@ -18,14 +20,59 @@ public class BossService {
     }
     
     public void getOrCreateBossForUser(String userId, int userLevel, BossRepository.RepositoryCallback<Boss> callback) {
+        // Boss battle je dostupan samo za level 2+
+        if (userLevel <= 1) {
+            callback.onError(new Exception("Boss battle is only available from level 2 onwards"));
+            return;
+        }
+        
         // Prvo pokušaj da dođeš postojeći boss za usera
         bossRepository.getBossByUserId(userId, new BossRepository.RepositoryCallback<Boss>() {
             @Override
             public void onSuccess(Boss existingBoss) {
                 if (existingBoss != null) {
-                    // Boss postoji - proveri da li treba da se resetuje
-                    if (existingBoss.getLevel() != userLevel) {
-                        // User je prešao novi nivo - resetuj boss za ISTI NIVO (ne za novi nivo!)
+                    // Boss postoji - proveri logiku
+                    
+                    // VAŽNO: Boss se bori sa bossom nivoa boss.level kada je user level boss.level + 1
+                    // Primer: User level 2 → Boss level 1
+                    //         User level 3 → Boss level 2 (ako je pobedio level 1)
+                    int expectedBossLevel = userLevel - 1;
+                    
+                    Log.d("BossService", "Boss check: userLevel=" + userLevel +
+                                         ", bossLevel=" + existingBoss.getLevel() +
+                                         ", expectedBossLevel=" + expectedBossLevel +
+                                         ", isDefeated=" + existingBoss.isDefeated() +
+                                         ", remainingAttempts=" + existingBoss.getRemainingAttempts());
+                    
+                    if (existingBoss.isDefeated()) {
+                        // Boss je POBEDJEN
+                        // Da li je user level-upovao nakon pobede?
+                        if (userLevel > existingBoss.getLevel() + 1) {
+                            // User je prešao na viši nivo nakon pobede - level-upuj bossa
+                            int nextBossLevel = existingBoss.getLevel() + 1;
+                            int newMaxHp = calculateBossHp(nextBossLevel);
+                            int newCoinsReward = calculateCoinsReward(nextBossLevel);
+                            
+                            existingBoss.resetForNewLevel(nextBossLevel, newMaxHp, newCoinsReward);
+                            
+                            // Ažuriraj boss u bazi
+                            bossRepository.updateBoss(existingBoss, new BossRepository.RepositoryCallback<Void>() {
+                                @Override
+                                public void onSuccess(Void result) {
+                                    callback.onSuccess(existingBoss);
+                                }
+                                
+                                @Override
+                                public void onError(Exception e) {
+                                    callback.onError(e);
+                                }
+                            });
+                        } else {
+                            // Boss je pobedjen, ali user još nije level-upovao dovoljno
+                            callback.onError(new Exception("Boss already defeated! Level up to fight the next boss."));
+                        }
+                    } else if (existingBoss.getLevel() < expectedBossLevel) {
+                        // Boss je IZGUBLJEN i user je level-upovao - resetuj za ISTI NIVO (daj novih 5 pokušaja)
                         int currentBossLevel = existingBoss.getLevel();
                         int originalMaxHp = calculateBossHp(currentBossLevel);
                         int originalCoinsReward = calculateCoinsReward(currentBossLevel);
@@ -49,13 +96,25 @@ public class BossService {
                                 callback.onError(e);
                             }
                         });
+                    } else if (existingBoss.getLevel() == expectedBossLevel) {
+                        // Boss level je tačno kako treba - vrati ga
+                        // Može se boriti samo ako nije pobedjen I ima pokušaja
+                        if (existingBoss.getRemainingAttempts() > 0) {
+                            Log.d("BossService", "Boss available for battle (attempts: " + existingBoss.getRemainingAttempts() + ")");
+                            callback.onSuccess(existingBoss);
+                        } else {
+                            Log.d("BossService", "No attempts remaining! User must level up.");
+                            callback.onError(new Exception("No attempts remaining! Level up to get 5 new attempts."));
+                        }
                     } else {
-                        // Boss je za trenutni nivo - vrati postojeći
-                        callback.onSuccess(existingBoss);
+                        // existingBoss.getLevel() > expectedBossLevel - ne bi trebalo da se desi
+                        callback.onError(new Exception("Boss level mismatch! Please contact support."));
                     }
                 } else {
-                    // Boss ne postoji - kreiraj novi
-                    Boss newBoss = bossRepository.createBossForUserAndLevel(userId, userLevel);
+                    // Boss ne postoji - kreiraj prvi boss (level 1)
+                    // User level 2 → Boss level 1
+                    // User level 3 → Boss level 1 (jer nije bilo bossa pre)
+                    Boss newBoss = bossRepository.createBossForUserAndLevel(userId, 1);
                     bossRepository.insertBoss(newBoss, new BossRepository.RepositoryCallback<Void>() {
                         @Override
                         public void onSuccess(Void result) {

@@ -223,6 +223,13 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         bossViewModel.getErrorMessage().observe(this, error -> {
             if (error != null) {
                 Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                
+                // Ako je error da boss nije dostupan, zatvori aktivnost
+                if (error.contains("Boss already defeated") || 
+                    error.contains("only available from level 2") ||
+                    error.contains("No attempts remaining")) {
+                    finish(); // Vrati se u MainActivity
+                }
             }
         });
     }

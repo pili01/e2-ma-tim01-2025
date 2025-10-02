@@ -90,6 +90,11 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setVisibility(View.VISIBLE);
 
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
+        
+        // Ažuriraj Boss dugme stanje kad se korisnik vrati (možda je pobedio bossa)
+        if (authViewModel.getCurrentUser().getValue() != null) {
+            updateBossButtonState(authViewModel.getCurrentUser().getValue().getLevel());
+        }
 
         authViewModel.isLoggedIn().observe(this, isLoggedIn -> {
             if (isLoggedIn != null && !isLoggedIn) {
@@ -123,6 +128,9 @@ public class MainActivity extends AppCompatActivity {
                 // Set current user ID for TaskViewModel
                 taskViewModel.setCurrentUserId(user.getUid());
                 Log.d(TAG, "Set current user ID: " + user.getUid());
+                
+                // Omogući/onemogući Boss dugme na osnovu nivoa
+                updateBossButtonState(user.getLevel());
             }
         });
 
@@ -220,8 +228,37 @@ public class MainActivity extends AppCompatActivity {
     private void setupBossTestButton() {
         bossTestButton.setOnClickListener(v -> {
             Log.d(TAG, "Boss test dugme kliknuto");
+            
+            // Dodatna provera pre ulaska u BossActivity
+            if (authViewModel.getCurrentUser().getValue() != null) {
+                int userLevel = authViewModel.getCurrentUser().getValue().getLevel();
+                if (userLevel <= 1) {
+                    Toast.makeText(this, "Level up to unlock Boss Battle! (Reach Level 2)", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            }
+            
             Intent intent = new Intent(this, com.example.habittrackerrpg.activities.BossActivity.class);
             startActivity(intent);
         });
+    }
+    
+    /**
+     * Omogućava ili onemogućava Boss dugme na osnovu nivoa korisnika.
+     * Boss battle je dostupan samo za level 2+ I ako boss nije pobedjen
+     */
+    private void updateBossButtonState(int userLevel) {
+        if (userLevel <= 1) {
+            // Level 1 - Boss je zaključan
+            bossTestButton.setEnabled(false);
+            bossTestButton.setAlpha(0.5f); // Vizuelno onemogućen
+            Log.d(TAG, "Boss button disabled - User must reach level 2");
+        } else {
+            // Level 2+ - Proveri da li je boss pobedjen
+            // Privremeno omogući - biće provereno u onClick
+            bossTestButton.setEnabled(true);
+            bossTestButton.setAlpha(1.0f); // Vizuelno omogućen
+            Log.d(TAG, "Boss button enabled - User level: " + userLevel);
+        }
     }
 }

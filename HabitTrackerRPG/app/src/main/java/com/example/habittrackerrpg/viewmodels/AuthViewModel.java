@@ -44,6 +44,7 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<User> currentUser;
     private final LiveData<Boolean> updateUserLiveData;
     private final UserRepository userRepository;
+    private final LiveData<Boolean> userLevelUpdatedLiveData;
 
     @Inject
     public AuthViewModel(UserRepository userRepository) {
@@ -57,7 +58,7 @@ public class AuthViewModel extends ViewModel {
         errorUpdateLiveData = userRepository.getErrorUpdateLiveData();
         currentUser = userRepository.getUserLiveData();
         updateUserLiveData = userRepository.getUpdateUserLiveData();
-        userRepository.fetchCurrentUser();
+        userLevelUpdatedLiveData = userRepository.getUserLevelUpdatedLiveData();
     }
 
     public void fetchCurrentUser() {
@@ -179,5 +180,9 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<Boolean> getUpdateUserLiveData() {
         return updateUserLiveData;
+    }
+
+    public LiveData<Boolean> getUserLevelUpdatedLiveData() {
+        return userLevelUpdatedLiveData;
     }
 }

@@ -32,6 +32,7 @@ public class UserRepository {
     private final MutableLiveData<String> errorLiveData;
     private final MutableLiveData<String> errorUpdateLiveData;
     private final MutableLiveData<Boolean> updateUserLiveData;
+    private final MutableLiveData<Boolean> userLevelUpdatedLiveData;
     private final FirebaseFirestore db;
 
     @Inject
@@ -46,6 +47,7 @@ public class UserRepository {
         updateUserLiveData = new MutableLiveData<>();
         db = FirebaseFirestore.getInstance();
         this.statisticsRepository = statisticsRepository;
+        userLevelUpdatedLiveData = new MutableLiveData<>();
     }
 
     public void updateUserXp(int additionalXpForDifficulty, int additionalXpForPriority) {
@@ -66,6 +68,7 @@ public class UserRepository {
                         int additionalPriorityXPCalculated = progress.calculateNewPriorityForTask(additionalXpForPriority);
                         int additionalXp = additionalDifficultyXPCalculated + additionalPriorityXPCalculated;
                         progress.addXp(additionalXp);
+                        int oldLevel = user.getLevel();
 
                         user.setXP(progress.getXp());
                         user.setPP(progress.getPp());
@@ -76,6 +79,9 @@ public class UserRepository {
                             if (updateTask.isSuccessful()) {
                                 userLiveData.setValue(user);
                                 updateUserLiveData.setValue(true);
+                                if (user.getLevel() > oldLevel) {
+                                    userLevelUpdatedLiveData.setValue(true);
+                                }
                                 Log.d(TAG, "User XP updated successfully. Added XP: " + additionalXp);
                                 statisticsRepository.updateUserXPProgress(new XPProgress(uid, additionalXp));
                             } else {
@@ -433,5 +439,9 @@ public class UserRepository {
 
     public LiveData<Boolean> getUpdateUserLiveData() {
         return updateUserLiveData;
+    }
+
+    public LiveData<Boolean> getUserLevelUpdatedLiveData() {
+        return userLevelUpdatedLiveData;
     }
 }

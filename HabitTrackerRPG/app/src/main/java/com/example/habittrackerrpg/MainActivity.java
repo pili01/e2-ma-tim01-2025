@@ -48,6 +48,10 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         Log.d(TAG, "Layout postavljen");
+        View progress_overlay = findViewById(R.id.progress_overlay);
+        ProgressBar progressBar = findViewById(R.id.progressBar);
+        progress_overlay.setVisibility(View.VISIBLE);
+        progressBar.setVisibility(View.VISIBLE);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -73,24 +77,11 @@ public class MainActivity extends AppCompatActivity {
                     .commit();
         }
 
-        // Process auto-incomplete tasks on app start
-        processAutoIncompleteTasks();
-
-        Log.d(TAG, "onCreate() završen");
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        Log.d(TAG, "onResume() pozvan");
-
-        View progress_overlay = findViewById(R.id.progress_overlay);
-        ProgressBar progressBar = findViewById(R.id.progressBar);
-        progress_overlay.setVisibility(View.VISIBLE);
-        progressBar.setVisibility(View.VISIBLE);
-
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
-        
+        taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+
+        authViewModel.fetchCurrentUser();
+
         // Ažuriraj Boss dugme stanje kad se korisnik vrati (možda je pobedio bossa)
         if (authViewModel.getCurrentUser().getValue() != null) {
             updateBossButtonState(authViewModel.getCurrentUser().getValue().getLevel());
@@ -99,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
         authViewModel.isLoggedIn().observe(this, isLoggedIn -> {
             if (isLoggedIn != null && !isLoggedIn) {
                 // Navigate to MainActivity
+                Log.d(TAG, "Korisnik nije prijavljen, preusmeravam na AuthActivity");
                 startActivity(new android.content.Intent(this, AuthActivity.class));
                 finish();
             }
@@ -110,8 +102,13 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Korisnički podaci su ažurirani.");
             }
         });
-        // Check if user is authenticated
-        taskViewModel = new ViewModelProvider(this).get(TaskViewModel.class);
+
+        authViewModel.getUserLevelUpdatedLiveData().observe(this, isLevelUp -> {
+            if (isLevelUp != null && isLevelUp) {
+                //OVDJE POZVATI FUNKCIJU ZA AŽURIRANJE STANJA BOSS DUGMETA
+                Log.d(TAG, "Korisnik je povecao level.");
+            }
+        });
 
         authViewModel.getCurrentUser().observe(this, user -> {
             progress_overlay.setVisibility(View.GONE);
@@ -128,7 +125,7 @@ public class MainActivity extends AppCompatActivity {
                 // Set current user ID for TaskViewModel
                 taskViewModel.setCurrentUserId(user.getUid());
                 Log.d(TAG, "Set current user ID: " + user.getUid());
-                
+
                 // Omogući/onemogući Boss dugme na osnovu nivoa
                 updateBossButtonState(user.getLevel());
             }
@@ -149,6 +146,17 @@ public class MainActivity extends AppCompatActivity {
                 finish();
             }
         });
+
+        // Process auto-incomplete tasks on app start
+        processAutoIncompleteTasks();
+
+        Log.d(TAG, "onCreate() završen");
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Log.d(TAG, "onResume() pozvan");
 
     }
 
@@ -198,9 +206,7 @@ public class MainActivity extends AppCompatActivity {
                                 .commit();
                     } else if (menuItem.getTitle().equals(getString(R.string.Logout))) {
                         FirebaseAuth.getInstance().signOut();
-                        Intent intent = new Intent(this, AuthActivity.class);
-                        startActivity(intent);
-                        finish();
+                        authViewModel.userLoggedOut();
                     }
                     return true;
                 });
@@ -228,7 +234,7 @@ public class MainActivity extends AppCompatActivity {
     private void setupBossTestButton() {
         bossTestButton.setOnClickListener(v -> {
             Log.d(TAG, "Boss test dugme kliknuto");
-            
+
             // Dodatna provera pre ulaska u BossActivity
             if (authViewModel.getCurrentUser().getValue() != null) {
                 int userLevel = authViewModel.getCurrentUser().getValue().getLevel();
@@ -237,12 +243,12 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
             }
-            
+
             Intent intent = new Intent(this, com.example.habittrackerrpg.activities.BossActivity.class);
             startActivity(intent);
         });
     }
-    
+
     /**
      * Omogućava ili onemogućava Boss dugme na osnovu nivoa korisnika.
      * Boss battle je dostupan samo za level 2+ I ako boss nije pobedjen

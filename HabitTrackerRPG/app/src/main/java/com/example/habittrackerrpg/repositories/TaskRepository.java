@@ -11,6 +11,7 @@ import com.example.habittrackerrpg.dao.TaskDao;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.TaskCategory;
+import com.example.habittrackerrpg.utils.XpManager;
 
 import java.util.HashMap;
 import java.util.List;
@@ -277,11 +278,27 @@ public class TaskRepository {
     public void completeTask(Task task, int currentUserLevel) {
         statisticsRepository.updateUserActivityStatus();
         taskCompletedStartStreak(TaskStatus.COMPLETED);
+        
         executor.execute(() -> {
             task.setStatus(TaskStatus.COMPLETED);
             task.setCompletedAt(System.currentTimeMillis()); // Set completion timestamp
             task.setCompletedAtUserLevel(currentUserLevel); // Set level when completed
             taskDao.updateTask(task);
+            
+            // Dodeljujemo XP na osnovu kvote ZAVRŠENIH taskova
+            List<Task> completedTasks = taskDao.getTasksByStatusSync(TaskStatus.COMPLETED);
+            int[] xpValues = XpManager.getPotentialXpForCompletedTask(task, completedTasks);
+            int difficultyXp = xpValues[0];
+            int priorityXp = xpValues[1];
+            
+            Log.d(TAG, "Completing task: " + task.getName() + 
+                       " | Difficulty XP: " + difficultyXp + 
+                       " | Priority XP: " + priorityXp +
+                       " | Total before scaling: " + (difficultyXp + priorityXp));
+            
+            // Prosleđuje stvarne izračunate vrednosti (ne hardkodirane 1, 10)
+            userRepository.updateUserXp(difficultyXp, priorityXp);
+            Log.d(TAG, "User XP increased for completing task: " + task.getName());
         });
     }
 
@@ -445,7 +462,7 @@ public class TaskRepository {
     public void taskCompletedStartStreak(TaskStatus status) {
         if (status == TaskStatus.COMPLETED) {
             statisticsRepository.markTaskAsCompleted();
-            userRepository.updateUserXp(1, 10); // Ovdje izmjeniti vrijednost koju korisnik dobija za uradjen zadatak, prva vrijednost prestavlja xp iz task za dificulty, a druga za prioritet
+            // NAPOMENA: XP se dodeljuje direktno u completeTask() metodi
             Log.d(TAG, "User XP increased for completing a task.");
         }
     }

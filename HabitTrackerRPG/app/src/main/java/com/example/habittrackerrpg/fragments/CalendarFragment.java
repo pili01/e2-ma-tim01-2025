@@ -83,11 +83,12 @@ public class CalendarFragment extends Fragment {
         // Setup recycler view
         setupRecyclerView();
         
+        // VAŽNO: Prvo učitaj kategorije, PA ONDA taskove
+        // Inače taskovi se prikazuju pre nego što se kategorije učitaju
+        observeCategories();
+        
         // Load tasks for today
         loadTasksForDate(selectedDateMillis);
-        
-        // Observe categories
-        observeCategories();
     }
     
     private void initViews(View view) {
@@ -298,28 +299,36 @@ public class CalendarFragment extends Fragment {
     
     /**
      * Get category by ID (synchronous lookup)
+     * VAŽNO: Koristi direktan query iz baze, ne filtrira po userId
+     * Ovo omogućava prikaz kategorija koje pripadaju drugim korisnicima
      */
     private TaskCategory getCategoryById(int categoryId) {
         try {
-            if (taskViewModel == null || taskViewModel.getCategories() == null) {
-                Log.e("CalendarFragment", "TaskViewModel or categories is null");
+            if (taskViewModel == null) {
+                Log.e("CalendarFragment", "TaskViewModel is null");
                 return null;
             }
             
+            // Prvo pokušaj iz keširanih kategorija (brže)
             List<TaskCategory> categories = taskViewModel.getCategories().getValue();
-            Log.d("CalendarFragment", "getCategoryById: categories = " + (categories != null ? categories.size() : "null"));
-            
             if (categories != null) {
                 for (TaskCategory category : categories) {
                     if (category != null && category.getId() == categoryId) {
-                        Log.d("CalendarFragment", "Found category: " + category.getName() + " with color: " + category.getColor());
+                        Log.d("CalendarFragment", "Found category in cache: " + category.getName());
                         return category;
                     }
                 }
-                Log.w("CalendarFragment", "Category with ID " + categoryId + " not found in " + categories.size() + " categories");
-            } else {
-                Log.w("CalendarFragment", "Categories list is null");
             }
+            
+            // Ako nije u kešu, dobavi direktno iz baze (bez userId filtera)
+            // NAPOMENA: Ovo je synchronous poziv, ali je OK jer se izvršava u UI thread-u za prikaz
+            TaskCategory category = taskViewModel.getCategoryByIdDirectly(categoryId);
+            if (category != null) {
+                Log.d("CalendarFragment", "Found category in database: " + category.getName() + " (userId: " + category.getUserId() + ")");
+                return category;
+            }
+            
+            Log.w("CalendarFragment", "Category with ID " + categoryId + " not found anywhere");
         } catch (Exception e) {
             Log.e("CalendarFragment", "Error getting category by ID: " + e.getMessage());
         }
@@ -461,8 +470,11 @@ public class CalendarFragment extends Fragment {
                         layoutTaskItem.setBackgroundColor(0xFF4CAF50); // Green fallback
                     }
                 } else {
-                    Log.w("CalendarFragment", "Category not found for task " + task.getName() + ", using gray fallback");
-                    textViewTaskCategory.setText("Kategorija: Nepoznata");
+                    Log.w("CalendarFragment", "Category not found for task " + task.getName() + 
+                           " with categoryId=" + task.getCategoryId() + 
+                           ". Available categories: " + (taskViewModel.getCategories().getValue() != null ? 
+                               taskViewModel.getCategories().getValue().size() : "null"));
+                    textViewTaskCategory.setText("Kategorija: Nepoznata (ID: " + task.getCategoryId() + ")");
                     layoutTaskItem.setBackgroundColor(0xFF9E9E9E); // Gray fallback
                 }
                 

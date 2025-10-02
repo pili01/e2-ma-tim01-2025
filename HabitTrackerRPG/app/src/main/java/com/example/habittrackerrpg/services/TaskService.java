@@ -144,18 +144,9 @@ public class TaskService {
                 task.setCreatedAt(System.currentTimeMillis());
                 task.setStatus(TaskStatus.ACTIVE);
 
-                // Get existing tasks for XP calculation
-                List<Task> existingTasks = taskRepository.getAllTasksSync();
-
-                // Award XP with quota checking BEFORE inserting to database
-                boolean xpAwarded = XpManager.awardXpForTask(null, task, existingTasks);
-                if (xpAwarded) {
-                    Log.d(TAG, "XP awarded for task: " + task.getName() + " (XP: " + task.getXpValue() + ")");
-                    task.setQuotaExceeded(false); // Task did not exceed quota
-                } else {
-                    Log.d(TAG, "XP not awarded for task: " + task.getName() + " (quota exceeded)");
-                    task.setQuotaExceeded(true); // Task exceeded quota
-                }
+                // Calculate XP value based on difficulty and priority (bez kvote)
+                task.calculateXpValue();
+                Log.d(TAG, "Task XP calculated: " + task.getXpValue() + " (difficulty: " + task.getDifficulty() + ", priority: " + task.getPriority() + ")");
 
                 Log.d(TAG, "Ubacujem zadatak u bazu");
                 // Insert task
@@ -544,6 +535,13 @@ public class TaskService {
     // Get category by ID
     public LiveData<TaskCategory> getCategoryById(int categoryId) {
         return categoryRepository.getCategoryById(categoryId);
+    }
+    
+    /**
+     * Dobavi kategoriju synchronous (bez userId filtera) - za prikaz kategorija drugih korisnika
+     */
+    public TaskCategory getCategoryByIdSync(int categoryId) {
+        return categoryRepository.getCategoryByIdSync(categoryId);
     }
 
     // Get tasks with filters

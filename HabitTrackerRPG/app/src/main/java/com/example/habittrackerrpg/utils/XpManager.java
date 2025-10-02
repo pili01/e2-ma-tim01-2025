@@ -211,8 +211,10 @@ public class XpManager {
     }
     
     /**
-     * Vraća XP koji bi se mogao dodeliti za zadatak na osnovu postojećih zadataka
+     * Vraća XP koji bi se mogao dodeliti za zadatak na osnovu postojećih zadataka (koristi createdAt - NE KORISTI SE VIŠE)
+     * @deprecated Koristi getPotentialXpForCompletedTask za završavanje taskova
      */
+    @Deprecated
     public static int getPotentialXp(Task task, List<Task> existingTasks) {
         int difficulty = task.getDifficulty();
         int priority = task.getPriority();
@@ -320,6 +322,137 @@ public class XpManager {
                    ", result: " + (difficultyXp + priorityXp));
         
         return difficultyXp + priorityXp;
+    }
+    
+    /**
+     * Vraća XP vrednosti (difficulty i priority) za završeni task na osnovu kvote ZAVRŠENIH taskova.
+     * Broji taskove po completedAt datumu (ne createdAt).
+     * Vraća int[] sa [0]=difficultyXp, [1]=priorityXp
+     */
+    public static int[] getPotentialXpForCompletedTask(Task task, List<Task> completedTasks) {
+        int difficulty = task.getDifficulty();
+        int priority = task.getPriority();
+        
+        // Brojači za svaki tip zadatka (samo ZAVRŠENI)
+        int countVeryEasy = 0;      // Veoma lak
+        int countEasy = 0;          // Lak
+        int countHard = 0;          // Težak
+        int countExtremelyHard = 0; // Ekstremno težak
+        int countNormal = 0;        // Normalan
+        int countImportant = 0;     // Važan
+        int countExtremelyImportant = 0; // Ekstremno važan
+        int countSpecial = 0;       // Specijalan
+        
+        long currentTime = System.currentTimeMillis();
+        long dayStart = currentTime - (24 * 60 * 60 * 1000L); // Poslednja 24 sata
+        long weekStart = currentTime - (7 * 24 * 60 * 60 * 1000L); // Poslednja nedelja
+        long monthStart = currentTime - (30 * 24 * 60 * 60 * 1000L); // Poslednji mesec
+        
+        // Brojimo ZAVRŠENE zadatke po completedAt datumu
+        for (Task completedTask : completedTasks) {
+            // Proveravamo da li je task zaista završen i ima completedAt
+            if (completedTask.getStatus() != TaskStatus.COMPLETED || completedTask.getCompletedAt() == 0) {
+                continue;
+            }
+            
+            // VAŽNO: Isključujemo trenutni task iz brojanja (ne brojimo ga samog)
+            if (completedTask.getId() == task.getId()) {
+                continue;
+            }
+            
+            // VAŽNO: Brojimo samo taskove ISTOG korisnika (svaki user ima svoju kvotu!)
+            if (completedTask.getUserId() == null || task.getUserId() == null || 
+                !completedTask.getUserId().equals(task.getUserId())) {
+                Log.d(TAG, "Skipping task from different user: " + completedTask.getName() + 
+                           " (userId: " + completedTask.getUserId() + " vs " + task.getUserId() + ")");
+                continue;
+            }
+            
+            long completedAt = completedTask.getCompletedAt();
+            
+            // Brojimo težinu zadatka
+            switch (completedTask.getDifficulty()) {
+                case 1: // Veoma lak - dnevna kvota
+                    if (completedAt >= dayStart) countVeryEasy++;
+                    break;
+                case 2: // Lak - dnevna kvota
+                    if (completedAt >= dayStart) countEasy++;
+                    break;
+                case 3: // Težak - dnevna kvota
+                    if (completedAt >= dayStart) countHard++;
+                    break;
+                case 4: // Ekstremno težak - nedeljna kvota
+                    if (completedAt >= weekStart) countExtremelyHard++;
+                    break;
+            }
+            
+            // Brojimo prioritet zadatka
+            switch (completedTask.getPriority()) {
+                case 1: // Normalan - dnevna kvota
+                    if (completedAt >= dayStart) countNormal++;
+                    break;
+                case 2: // Važan - dnevna kvota
+                    if (completedAt >= dayStart) countImportant++;
+                    break;
+                case 3: // Ekstremno važan - dnevna kvota
+                    if (completedAt >= dayStart) countExtremelyImportant++;
+                    break;
+                case 4: // Specijalan - mesečna kvota
+                    if (completedAt >= monthStart) countSpecial++;
+                    break;
+            }
+        }
+        
+        int difficultyXp = 0;
+        int priorityXp = 0;
+        
+        // Proverava težinu na osnovu kvota
+        switch (difficulty) {
+            case 1: // Veoma lak - max 5 dnevno
+                if (countVeryEasy < 5) difficultyXp = 1;
+                break;
+            case 2: // Lak - max 5 dnevno
+                if (countEasy < 5) difficultyXp = 3;
+                break;
+            case 3: // Težak - max 2 dnevno
+                if (countHard < 2) difficultyXp = 7;
+                break;
+            case 4: // Ekstremno težak - max 1 nedeljno
+                if (countExtremelyHard < 1) difficultyXp = 20;
+                break;
+        }
+        
+        // Proverava prioritet na osnovu kvota
+        switch (priority) {
+            case 1: // Normalan - max 5 dnevno
+                if (countNormal < 5) priorityXp = 1;
+                break;
+            case 2: // Važan - max 5 dnevno
+                if (countImportant < 5) priorityXp = 3;
+                break;
+            case 3: // Ekstremno važan - max 2 dnevno
+                if (countExtremelyImportant < 2) priorityXp = 10;
+                break;
+            case 4: // Specijalan - max 1 mesečno
+                if (countSpecial < 1) priorityXp = 100;
+                break;
+        }
+        
+        Log.d(TAG, "getPotentialXpForCompletedTask for task: " + task.getName() + 
+                   ", difficulty: " + difficulty + 
+                   ", priority: " + priority +
+                   ", countVeryEasy: " + countVeryEasy +
+                   ", countEasy: " + countEasy +
+                   ", countHard: " + countHard +
+                   ", countExtremelyHard: " + countExtremelyHard +
+                   ", countNormal: " + countNormal +
+                   ", countImportant: " + countImportant +
+                   ", countExtremelyImportant: " + countExtremelyImportant +
+                   ", countSpecial: " + countSpecial +
+                   ", difficultyXp: " + difficultyXp +
+                   ", priorityXp: " + priorityXp);
+        
+        return new int[]{difficultyXp, priorityXp};
     }
     
     /**

@@ -466,6 +466,14 @@ public class TaskViewModel extends ViewModel {
         return taskService.getCategoryById(categoryId);
     }
     
+    /**
+     * Dobavi kategoriju direktno iz baze (synchronous, bez userId filtera)
+     * Koristi se za prikaz kategorija koje pripadaju drugim korisnicima
+     */
+    public TaskCategory getCategoryByIdDirectly(int categoryId) {
+        return taskService.getCategoryByIdSync(categoryId);
+    }
+    
     // Category management methods
     public LiveData<Boolean> createCategory(TaskCategory category) {
         // Set userId for current user

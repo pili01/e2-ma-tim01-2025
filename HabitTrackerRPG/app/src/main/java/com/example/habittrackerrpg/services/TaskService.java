@@ -146,6 +146,10 @@ public class TaskService {
 
                 // Calculate XP value based on difficulty and priority (bez kvote)
                 task.calculateXpValue();
+                
+                // Pri kreiranju, kvota NIJE prekoračena (provera je samo pri završavanju)
+                task.setQuotaExceeded(false);
+                
                 Log.d(TAG, "Task XP calculated: " + task.getXpValue() + " (difficulty: " + task.getDifficulty() + ", priority: " + task.getPriority() + ")");
 
                 Log.d(TAG, "Ubacujem zadatak u bazu");

@@ -327,7 +327,7 @@ public class XpManager {
     /**
      * Vraća XP vrednosti (difficulty i priority) za završeni task na osnovu kvote ZAVRŠENIH taskova.
      * Broji taskove po completedAt datumu (ne createdAt).
-     * Vraća int[] sa [0]=difficultyXp, [1]=priorityXp
+     * Vraća int[] sa [0]=difficultyXp, [1]=priorityXp, [2]=quotaExceeded (1=prekoračena, 0=OK)
      */
     public static int[] getPotentialXpForCompletedTask(Task task, List<Task> completedTasks) {
         int difficulty = task.getDifficulty();
@@ -438,6 +438,9 @@ public class XpManager {
                 break;
         }
         
+        // Provera da li je kvota prekoračena (ako je BAR JEDAN 0, kvota je prekoračena)
+        int quotaExceeded = (difficultyXp == 0 || priorityXp == 0) ? 1 : 0;
+        
         Log.d(TAG, "getPotentialXpForCompletedTask for task: " + task.getName() + 
                    ", difficulty: " + difficulty + 
                    ", priority: " + priority +
@@ -450,9 +453,10 @@ public class XpManager {
                    ", countExtremelyImportant: " + countExtremelyImportant +
                    ", countSpecial: " + countSpecial +
                    ", difficultyXp: " + difficultyXp +
-                   ", priorityXp: " + priorityXp);
+                   ", priorityXp: " + priorityXp +
+                   ", quotaExceeded: " + quotaExceeded);
         
-        return new int[]{difficultyXp, priorityXp};
+        return new int[]{difficultyXp, priorityXp, quotaExceeded};
     }
     
     /**

@@ -97,6 +97,7 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/statistics_linear"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
@@ -117,6 +118,28 @@
                         android:textColor="@color/text_primary"
                         android:textSize="14sp" />
                 </LinearLayout>
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    app:layout_constraintEnd_toEndOf="@id/profile_linear"
+                    app:layout_constraintTop_toBottomOf="@id/statistics_linear"
+                    android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/store_icon"
+                    android:layout_width="55dp"
+                    android:layout_height="50dp"
+                    android:contentDescription="@string/avatar"
+                    android:scaleType="centerCrop"
+                    android:layout_gravity="center"
+                    android:src="@drawable/store" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/store"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </LinearLayout>
             </androidx.constraintlayout.widget.ConstraintLayout>
 
 
@@ -126,7 +149,7 @@
                 android:layout_width="120dp"
                 android:layout_height="120dp"
                 android:layout_gravity="center"
-                android:layout_marginTop="-20dp"
+                android:layout_marginTop="-90dp"
                 android:contentDescription="@string/qr_code" />
 
             <!-- XP, Badges, Equipment -->
@@ -169,7 +192,7 @@
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/profile_badges_list"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
+                android:layout_height="110dp"
                 android:layout_marginTop="4dp"
                 android:orientation="horizontal" />
 
@@ -185,7 +208,7 @@
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/profile_equipment_list"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
+                android:layout_height="110dp"
                 android:layout_marginTop="4dp"
                 android:orientation="horizontal" />
 

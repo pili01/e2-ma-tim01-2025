@@ -16,7 +16,7 @@ public class Boss {
     private int coinsReward;
     private boolean hasEquipmentReward;
     private int remainingAttempts; // Broj pokušaja koji user ima
-    
+    private Boolean isFightStarted = false; // Da li je borba počela
     public Boss() {
     }
     
@@ -29,6 +29,7 @@ public class Boss {
         this.isDefeated = false;
         this.hasEquipmentReward = false;
         this.remainingAttempts = 5; // Početno 5 pokušaja
+        this.isFightStarted = false;
     }
     
     // Getters and Setters
@@ -120,6 +121,7 @@ public class Boss {
         currentHp = maxHp;
         isDefeated = false;
         remainingAttempts = 5; // Resetuj pokušaje
+        isFightStarted = false;
     }
     
     // Resetuj boss za novi nivo - novi HP i pokušaji
@@ -130,9 +132,16 @@ public class Boss {
         this.coinsReward = newCoinsReward;
         this.isDefeated = false;
         this.remainingAttempts = 5; // Resetuj pokušaje za novi nivo
+        this.isFightStarted = false;
     }
     
     public float getHpPercentage() {
         return (float) currentHp / maxHp;
+    }
+    public Boolean getFightStarted() {
+        return isFightStarted;
+    }
+    public void setFightStarted(Boolean fightStarted) {
+        isFightStarted = fightStarted;
     }
 }

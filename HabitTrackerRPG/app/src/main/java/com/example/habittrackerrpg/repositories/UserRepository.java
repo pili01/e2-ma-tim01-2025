@@ -1,10 +1,13 @@
 package com.example.habittrackerrpg.repositories;
 
 import android.util.Log;
+import android.widget.Toast;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.habittrackerrpg.enums.EquipmentType;
+import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.models.UserProgress;
 import com.example.habittrackerrpg.models.XPProgress;
@@ -13,9 +16,15 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.WriteBatch;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -33,6 +42,9 @@ public class UserRepository {
     private final MutableLiveData<String> errorUpdateLiveData;
     private final MutableLiveData<Boolean> updateUserLiveData;
     private final MutableLiveData<Boolean> userLevelUpdatedLiveData;
+    private final MutableLiveData<List<Equipment>> userEquipmentLiveData;
+    private final MutableLiveData<Boolean> userEquipmentUpdatedLiveData;
+    private final MutableLiveData<String> repositoryMessageLiveData;
     private final FirebaseFirestore db;
 
     @Inject
@@ -48,6 +60,211 @@ public class UserRepository {
         db = FirebaseFirestore.getInstance();
         this.statisticsRepository = statisticsRepository;
         userLevelUpdatedLiveData = new MutableLiveData<>();
+        userEquipmentLiveData = new MutableLiveData<>();
+        userEquipmentUpdatedLiveData = new MutableLiveData<>();
+        repositoryMessageLiveData = new MutableLiveData<>();
+    }
+
+    private List<Equipment> getDefaultEquipmentList() {
+        List<Equipment> defaultEquipment = new ArrayList<>();
+        defaultEquipment.add(new Equipment(1, "Mali napitak", EquipmentType.POTION, 50, "Napitak za jednokratnu snagu koja povećava 20% PP", "potion1", 1));
+        defaultEquipment.add(new Equipment(2, "Srednji napitak", EquipmentType.POTION, 70, "Napitak za jednokratnu snagu koja povećava 40% PP", "potion2", 1));
+        defaultEquipment.add(new Equipment(3, "Veliki napitak", EquipmentType.POTION, 200, "Napitak za trajno povećanje snage od 5%", "potion3", -1));
+        defaultEquipment.add(new Equipment(4, "Ekstra napitak", EquipmentType.POTION, 1000, "Napitak za trajno povećanje snage od 10%", "potion4", -1));
+        defaultEquipment.add(new Equipment(5, "Rukavice", EquipmentType.CLOTHING, 60, "Rukavice za povećanje snage od 10%", "gloves", 2));
+        defaultEquipment.add(new Equipment(6, "Štit", EquipmentType.CLOTHING, 60, "Štit za povećanje šanse uspešnog napada za 10%", "shield", 2));
+        defaultEquipment.add(new Equipment(7, "Čizme", EquipmentType.CLOTHING, 80, "Čizme za šansu povećanja broja napada za 40% (korisnik može dobiti jedan dodatni napad po paru čizama)", "boots", 2));
+        defaultEquipment.add(new Equipment(8, "Mač", EquipmentType.WEAPON, 60, "Mač za trajno povećanje snage od 5%", "sword", -1));
+        defaultEquipment.add(new Equipment(9, "Luk i strijela", EquipmentType.WEAPON, 60, "Luk i strela za stalno povećanje procenta dobijenog novca za 5%", "bow", -1));
+        return defaultEquipment;
+    }
+
+    private void addDefaultEquipment(String uid) {
+        List<Equipment> defaultEquipment = getDefaultEquipmentList();
+
+        WriteBatch batch = db.batch();
+
+        for (Equipment item : defaultEquipment) {
+            DocumentReference docRef = db.collection("users")
+                    .document(uid)
+                    .collection("equipment")
+                    .document(item.getImageUrl());
+            batch.set(docRef, item);
+        }
+
+        batch.commit()
+                .addOnSuccessListener(aVoid -> Log.d("Firestore", "Default oprema dodata"))
+                .addOnFailureListener(e -> Log.w("Firestore", "Greška pri dodavanju opreme", e));
+    }
+
+    public void getUserEquipment(String userId, Boolean all) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+        String uid = fUser.getUid();
+        Query query = db.collection("users").document(uid).collection("equipment");
+        if (!all) {
+            query = query.whereGreaterThan("quantity", 0);
+        }
+        if (!uid.equals(userId)) {
+            query = query.whereGreaterThan("activatedQuantity", 0);
+        }
+
+        query.get().addOnCompleteListener(querySnapshot -> {
+            if (querySnapshot.isSuccessful()) {
+                List<Equipment> equipmentList = new ArrayList<>();
+                for (var document : querySnapshot.getResult()) {
+                    Equipment equipment = document.toObject(Equipment.class);
+                    equipmentList.add(equipment);
+                }
+                userEquipmentLiveData.setValue(equipmentList);
+            } else {
+                Exception e = querySnapshot.getException();
+                errorLiveData.setValue("Error fetching equipment data: " + (e != null ? e.getMessage() : "Unknown error"));
+            }
+        });
+    }
+
+    public void buyEquipment(Equipment equipment) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+        String uid = fUser.getUid();
+        db.collection("users").document(uid).get().addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                if (task.getResult() != null && task.getResult().exists()) {
+                    User user = task.getResult().toObject(User.class);
+                    if (user != null) {
+                        if (user.getCoins() < equipment.getPrice()) {
+                            errorLiveData.setValue("You don't have enough coins to buy this");
+                            return;
+                        }
+                        updateUserEquipment(equipment, true);
+                    } else {
+                        errorLiveData.setValue("Failed to parse user data.");
+                    }
+                } else {
+                    errorLiveData.setValue("User data does not exist.");
+                }
+            } else {
+                Exception e = task.getException();
+                errorLiveData.setValue("Error fetching user data: " + (e != null ? e.getMessage() : "Unknown error"));
+            }
+        });
+    }
+
+    public void updateUserEquipment(Equipment equipment, Boolean buying) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+        String uid = fUser.getUid();
+
+        db.collection("users").document(uid).collection("equipment").document(equipment.getImageUrl()).set(equipment).addOnCompleteListener(task -> {
+            if (task.isSuccessful()) {
+                if (buying) {
+                    updateUserCoins(-equipment.getPrice());
+                }
+                userEquipmentUpdatedLiveData.setValue(true);
+            } else {
+                Exception e = task.getException();
+                errorLiveData.setValue("Error fetching equipment data: " + (e != null ? e.getMessage() : "Unknown error"));
+            }
+        });
+    }
+
+    public void rewardUserForDefeatingBoss(int coinsReward) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+        String uid = fUser.getUid();
+
+        // Add coins
+        updateUserCoins(coinsReward);
+
+        // 20% chance for equipment
+        double chance = Math.random();
+        Log.d("UserRepository", "Chance for equipment: " + chance);
+        if (chance <= 0.20) {
+            EquipmentType type = Math.random() <= 0.95 ? EquipmentType.CLOTHING : EquipmentType.WEAPON;
+            Log.d("UserRepository", "Rewarding equipment of type: " + type.getDisplayName());
+            Equipment equipment = getRandomEquipmentByType(type);
+            if (equipment != null) {
+                // Increase quantity or add new equipment
+                db.collection("users").document(uid).collection("equipment")
+                        .document(equipment.getImageUrl())
+                        .get()
+                        .addOnSuccessListener(document -> {
+                            Equipment userEquipment = document.toObject(Equipment.class);
+                            if (userEquipment != null) {
+                                repositoryMessageLiveData.setValue("You have received a " + equipment.getName() + "!");
+                                userEquipment.setQuantity(userEquipment.getQuantity() + 1);
+                                updateUserEquipment(userEquipment, false);
+                            } else {
+                                equipment.setQuantity(1);
+                                updateUserEquipment(equipment, false);
+                            }
+                        });
+            }
+        }
+    }
+
+    public void removeUsedEquipmentFromUser() {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            errorLiveData.setValue("No authenticated user.");
+            return;
+        }
+
+        String uid = fUser.getUid();
+
+        db.collection("users").document(uid).collection("equipment")
+                .get()
+                .addOnSuccessListener(querySnapshot -> {
+                    WriteBatch batch = db.batch();
+                    for (var document : querySnapshot.getDocuments()) {
+                        Equipment equipment = document.toObject(Equipment.class);
+                        if (equipment == null) continue;
+                        int activated = equipment.getActivatedQuantity();
+                        if (activated > 0 && equipment.getDuration() > 0) {
+                            if (equipment.getType() == EquipmentType.CLOTHING) {
+                                int halfUsed = equipment.getQuantityOfHalfUsed();
+                                equipment.setQuantity(Math.max(0, equipment.getQuantity() - halfUsed));
+                                int newHalfUsed = Math.max(0, activated - halfUsed);
+                                equipment.setQuantityOfHalfUsed(newHalfUsed);
+                            } else {
+                                equipment.setQuantity(Math.max(0, equipment.getQuantity() - activated));
+                            }
+                            if (equipment.getType() == EquipmentType.CLOTHING) {
+                                equipment.setActivatedQuantity(equipment.getQuantityOfHalfUsed());
+                            } else if (equipment.getDuration() == 1) {
+                                equipment.setActivatedQuantity(0);
+                            }
+                            DocumentReference docRef = document.getReference();
+                            batch.set(docRef, equipment);
+                        }
+                    }
+                    batch.commit()
+                            .addOnSuccessListener(aVoid -> Log.d(TAG, "Used equipment removed"))
+                            .addOnFailureListener(e -> Log.w(TAG, "Error removing used equipment", e));
+                })
+                .addOnFailureListener(e -> Log.d("UserRepository", "Error fetching equipment: " + e.getMessage()));
+    }
+
+    private Equipment getRandomEquipmentByType(EquipmentType type) {
+        List<Equipment> equipmentsForSearch = getDefaultEquipmentList();
+        equipmentsForSearch = equipmentsForSearch.stream().filter(e -> e.getType() == type).collect(Collectors.toList());
+
+        if (equipmentsForSearch.isEmpty()) return null;
+        int idx = (int) (Math.random() * equipmentsForSearch.size());
+        return equipmentsForSearch.get(idx);
     }
 
     public void updateUserXp(int additionalXpForDifficulty, int additionalXpForPriority) {
@@ -120,7 +337,7 @@ public class UserRepository {
 
                         db.collection("users").document(uid).set(user).addOnCompleteListener(updateTask -> {
                             if (updateTask.isSuccessful()) {
-                                userLiveData.setValue(user);
+//                                userLiveData.setValue(user);
                                 updateUserLiveData.setValue(true);
                                 Log.d(TAG, "User coins updated successfully. Added Coins: " + newCoins);
                             } else {
@@ -368,6 +585,7 @@ public class UserRepository {
                 .document(uid)
                 .set(user)
                 .addOnSuccessListener(aVoid -> {
+                    addDefaultEquipment(uid);
                     Log.d(TAG, "DocumentSnapshot successfully written with UID: " + uid);
                     successSignUpLiveData.setValue("Registration successful. Please verify your email.");
                 })
@@ -443,5 +661,28 @@ public class UserRepository {
 
     public LiveData<Boolean> getUserLevelUpdatedLiveData() {
         return userLevelUpdatedLiveData;
+    }
+
+    public LiveData<List<Equipment>> getUserEquipmentLiveData() {
+        return userEquipmentLiveData;
+    }
+
+    public LiveData<Boolean> getUserEquipmentUpdatedLiveData() {
+        return userEquipmentUpdatedLiveData;
+    }
+
+    public LiveData<String> getRepositoryMessageLiveData() {
+        return repositoryMessageLiveData;
+    }
+
+    public void resetValues() {
+        successLoginLiveData.setValue(null);
+        successSignUpLiveData.setValue(null);
+        errorLiveData.setValue(null);
+        errorUpdateLiveData.setValue(null);
+        updateUserLiveData.setValue(false);
+        userLevelUpdatedLiveData.setValue(false);
+        userEquipmentUpdatedLiveData.setValue(false);
+        repositoryMessageLiveData.setValue(null);
     }
 }

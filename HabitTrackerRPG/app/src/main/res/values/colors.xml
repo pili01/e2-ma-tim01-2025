@@ -12,6 +12,7 @@
 
     <!-- Background & Surface -->
     <color name="background_color">#F9FAFB</color>
+    <color name="transparent_background_color">#AAF9FAFB</color>
     <color name="on_background">#111827</color>
     <color name="surface_color">#FFFFFF</color>
     <color name="on_surface">#111827</color>

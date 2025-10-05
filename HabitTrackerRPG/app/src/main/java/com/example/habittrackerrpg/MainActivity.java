@@ -130,7 +130,7 @@ public class MainActivity extends AppCompatActivity {
                 updateBossButtonState(user.getLevel());
             }
         });
-
+        
         authViewModel.getErrorLiveData().observe(this, message -> {
             progress_overlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);

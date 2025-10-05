@@ -8,8 +8,14 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.AuthActivity;
+import com.example.habittrackerrpg.adapters.EquipmentAdapter;
+import com.example.habittrackerrpg.enums.EquipmentType;
+import com.example.habittrackerrpg.models.Equipment;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.firebase.auth.FirebaseAuth;
 import com.journeyapps.barcodescanner.BarcodeEncoder;
 import com.google.zxing.BarcodeFormat;
@@ -28,6 +34,9 @@ import android.widget.Toast;
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+
+import java.lang.reflect.Array;
+import java.util.ArrayList;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
@@ -99,6 +108,7 @@ public class ProfileFragment extends Fragment {
         TextView confirmNewPasswordInput = view.findViewById(R.id.confirm_new_password_input);
         ImageView statisticsButton = view.findViewById(R.id.statistics_icon);
         ImageView progressButton = view.findViewById(R.id.progress_icon);
+        ImageView storeButton = view.findViewById(R.id.store_icon);
 
         if (isMyProfile) {
             showPasswordChangeButton.setVisibility(View.VISIBLE);
@@ -176,6 +186,14 @@ public class ProfileFragment extends Fragment {
                     .commit();
         });
 
+        storeButton.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new StoreFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
+
         ImageView profileImageView = view.findViewById(R.id.profile_avatar);
         profileImageView.setImageResource(resId == 0 ? R.drawable.avatar_1 : resId);
 
@@ -197,7 +215,57 @@ public class ProfileFragment extends Fragment {
         TextView coinsText = view.findViewById(R.id.profile_coins);
         coinsText.setText(getString(R.string.coins) + ": " + String.valueOf(user.getCoins()));
 
+        RecyclerView recyclerView = view.findViewById(R.id.profile_equipment_list);
+        recyclerView.setLayoutManager(
+                new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        );
+
+        authViewModel.fetchUserEquipment(userId, false);
+
+        authViewModel.getUserEquipmentLiveData().observe(getViewLifecycleOwner(), equipmentList -> {
+            if (equipmentList != null) {
+                EquipmentAdapter adapter = new EquipmentAdapter(equipmentList, true, this::showEquipmentDetails);
+                recyclerView.setAdapter(adapter);
+            }
+        });
+
         setupQRCode(view, user);
+    }
+
+    @SuppressLint("SetTextI18n")
+    public void showEquipmentDetails(Equipment equipment) {
+        BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_equipment_details, null);
+
+        ImageView icon = view.findViewById(R.id.equipment_icon);
+        TextView name = view.findViewById(R.id.equipment_name);
+        TextView type = view.findViewById(R.id.equipment_type);
+        TextView description = view.findViewById(R.id.equipment_effect);
+        TextView equipment_owned = view.findViewById(R.id.equipment_owned);
+        TextView equipment_duration = view.findViewById(R.id.equipment_duration);
+
+        int resId = getResources().getIdentifier(equipment.getImageUrl(), "drawable", requireContext().getPackageName());
+        icon.setImageResource(resId);
+        name.setText(equipment.getName());
+        type.setText(equipment.getType().getDisplayName());
+        description.setText(equipment.getEffect());
+        equipment_owned.setText("  Komada: " + equipment.getQuantity());
+
+        ArrayList<String> equipmentWithoutDuration = new ArrayList<>();
+        equipmentWithoutDuration.add("potion3");
+        equipmentWithoutDuration.add("potion4");
+        equipmentWithoutDuration.add("bow");
+        equipmentWithoutDuration.add("sword");
+        if (equipmentWithoutDuration.contains(equipment.getImageUrl())) {
+            equipment_duration.setText("  Neograničeno trajanje");
+        } else {
+            equipment_duration.setText("  Trajanje borbi: " + equipment.getDuration());
+        }
+        description.setText(equipment.getEffect());
+
+        dialog.setContentView(view);
+        dialog.show();
+
     }
 
     public void setupQRCode(View view, User user) {

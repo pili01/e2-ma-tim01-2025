@@ -58,4 +58,11 @@
     <string name="user_statistics">Statistika</string>
     <string name="level_circle">level circle</string>
     <string name="napredovanje_kroz_nivoe">Napredovanje kroz nivoe</string>
+    <string name="equipment_icon">slika opreme</string>
+    <string name="store">Prodavnica</string>
+    <string name="kupi">Kupi</string>
+    <string name="manage_equipment">Upravljanje opremom</string>
+    <string name="active_equipment">Aktivirana oprema</string>
+    <string name="activate_equipment">Aktiviraj opremu</string>
+    <string name="aktivirana_oprema">Aktivirana oprema:</string>
 </resources>

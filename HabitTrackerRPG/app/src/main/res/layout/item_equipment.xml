@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:gravity="center">
+
+    <ImageView
+        android:id="@+id/equipment_icon"
+        android:layout_width="100dp"
+        android:layout_height="100dp"
+        android:src="@drawable/potion3"
+        android:contentDescription="@string/equipment_icon"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:scaleType="centerInside" />
+    <TextView
+        android:id="@+id/equipment_item_quantity"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:padding="5sp"
+        android:minWidth="20sp"
+        android:background="@drawable/hp_bar_background"
+        android:text="@string/question"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:textColor="@color/on_primary"
+        app:layout_constraintEnd_toEndOf="@id/equipment_icon"
+        app:layout_constraintTop_toTopOf="@id/equipment_icon"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

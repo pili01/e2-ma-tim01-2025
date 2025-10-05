@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.fragments.LoginFragment;
+import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.repositories.UserRepository;
 import com.google.firebase.auth.FirebaseAuth;
@@ -19,6 +20,7 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -45,6 +47,9 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<Boolean> updateUserLiveData;
     private final UserRepository userRepository;
     private final LiveData<Boolean> userLevelUpdatedLiveData;
+    private final LiveData<List<Equipment>> userEquipmentLiveData;
+    private final LiveData<Boolean> userEquipmentUpdatedLiveData;
+    private final LiveData<String> repositoryMessageLiveData;
 
     @Inject
     public AuthViewModel(UserRepository userRepository) {
@@ -59,10 +64,25 @@ public class AuthViewModel extends ViewModel {
         currentUser = userRepository.getUserLiveData();
         updateUserLiveData = userRepository.getUpdateUserLiveData();
         userLevelUpdatedLiveData = userRepository.getUserLevelUpdatedLiveData();
+        userEquipmentLiveData = userRepository.getUserEquipmentLiveData();
+        userEquipmentUpdatedLiveData = userRepository.getUserEquipmentUpdatedLiveData();
+        repositoryMessageLiveData = userRepository.getRepositoryMessageLiveData();
     }
 
     public void fetchCurrentUser() {
         userRepository.fetchCurrentUser();
+    }
+
+    public void fetchUserEquipment(String uid, Boolean all) {
+        userRepository.getUserEquipment(uid, all);
+    }
+
+    public void buyEquipment(Equipment equipment) {
+        userRepository.buyEquipment(equipment);
+    }
+
+    public void updateUserEquipment(Equipment equipment) {
+        userRepository.updateUserEquipment(equipment, false);
     }
 
     public LiveData<Boolean> isLoggedIn() {
@@ -184,5 +204,21 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<Boolean> getUserLevelUpdatedLiveData() {
         return userLevelUpdatedLiveData;
+    }
+
+    public LiveData<List<Equipment>> getUserEquipmentLiveData() {
+        return userEquipmentLiveData;
+    }
+
+    public LiveData<Boolean> getUserEquipmentUpdatedLiveData() {
+        return userEquipmentUpdatedLiveData;
+    }
+
+    public LiveData<String> getRepositoryMessageLiveData() {
+        return repositoryMessageLiveData;
+    }
+
+    public void resetValues() {
+        userRepository.resetValues();
     }
 }

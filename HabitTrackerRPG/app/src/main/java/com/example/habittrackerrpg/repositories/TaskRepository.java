@@ -290,11 +290,19 @@ public class TaskRepository {
             int[] xpValues = XpManager.getPotentialXpForCompletedTask(task, completedTasks);
             int difficultyXp = xpValues[0];
             int priorityXp = xpValues[1];
+            int quotaExceeded = xpValues[2]; // 1 = prekoračena, 0 = OK
+            
+            // Postavi quotaExceeded status na osnovu XpManager rezultata
+            task.setQuotaExceeded(quotaExceeded == 1);
+            
+            // Sačuvaj task sa ažuriranim statusom
+            taskDao.updateTask(task);
             
             Log.d(TAG, "Completing task: " + task.getName() + 
                        " | Difficulty XP: " + difficultyXp + 
                        " | Priority XP: " + priorityXp +
-                       " | Total before scaling: " + (difficultyXp + priorityXp));
+                       " | Total before scaling: " + (difficultyXp + priorityXp) +
+                       " | Quota exceeded: " + (quotaExceeded == 1));
             
             // Prosleđuje stvarne izračunate vrednosti (ne hardkodirane 1, 10)
             userRepository.updateUserXp(difficultyXp, priorityXp);

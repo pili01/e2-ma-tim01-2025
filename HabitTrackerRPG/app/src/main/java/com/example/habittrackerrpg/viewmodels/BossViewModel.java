@@ -128,8 +128,8 @@ public class BossViewModel extends AndroidViewModel {
         });
     }
 
-    public void rewardUser(int rewardCoins) {
-        userRepository.rewardUserForDefeatingBoss(rewardCoins);
+    public void rewardUser(int rewardCoins, boolean isVictory) {
+        userRepository.rewardUserForDefeatingBoss(rewardCoins, isVictory);
     }
 
     public void attackBoss(String userId) {

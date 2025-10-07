@@ -50,6 +50,7 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<List<Equipment>> userEquipmentLiveData;
     private final LiveData<Boolean> userEquipmentUpdatedLiveData;
     private final LiveData<String> repositoryMessageLiveData;
+    private final LiveData<Equipment> receivedEquipmentLiveData;
 
     @Inject
     public AuthViewModel(UserRepository userRepository) {
@@ -67,6 +68,7 @@ public class AuthViewModel extends ViewModel {
         userEquipmentLiveData = userRepository.getUserEquipmentLiveData();
         userEquipmentUpdatedLiveData = userRepository.getUserEquipmentUpdatedLiveData();
         repositoryMessageLiveData = userRepository.getRepositoryMessageLiveData();
+        receivedEquipmentLiveData = userRepository.getReceivedEquipmentLiveData();
     }
 
     public void fetchCurrentUser() {
@@ -216,6 +218,10 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<String> getRepositoryMessageLiveData() {
         return repositoryMessageLiveData;
+    }
+
+    public LiveData<Equipment> getReceivedEquipmentLiveData() {
+        return receivedEquipmentLiveData;
     }
 
     public void resetValues() {

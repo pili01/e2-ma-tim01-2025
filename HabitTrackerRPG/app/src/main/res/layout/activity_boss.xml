@@ -193,6 +193,37 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Equipment Reward -->
+        <ImageView
+            android:id="@+id/equipmentRewardImageView"
+            android:layout_width="100dp"
+            android:layout_height="100dp"
+            android:layout_marginBottom="8dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/equipmentRewardText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="You found: Mač!"
+            android:textColor="@android:color/white"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/noEquipmentText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="No equipment this time!"
+            android:textColor="@android:color/white"
+            android:textSize="18sp"
+            android:textStyle="italic"
+            android:visibility="gone" />
+
         <!-- Shake Instruction -->
         <TextView
             android:id="@+id/shakeInstructionText"

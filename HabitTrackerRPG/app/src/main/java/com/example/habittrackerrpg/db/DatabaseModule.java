@@ -100,7 +100,7 @@ public class DatabaseModule {
     @Provides
     @Singleton
     public AppDatabase provideDatabase(Application app) {
-        return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker_v2.db")
+        return Room.databaseBuilder(app, AppDatabase.class, "habit_tracker_v4.db")
                 .addMigrations(MIGRATION_3_4, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .fallbackToDestructiveMigration()  //KAD MIGRACIJA NE USPIJE BRISI BAZU I KRIRAJ NOVU
                 .allowMainThreadQueries() // Za debug

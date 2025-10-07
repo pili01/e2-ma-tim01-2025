@@ -71,6 +71,9 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
     private List<Equipment> equipmentList = new ArrayList<>();
     private ImageView chestImageView;
     private TextView coinsRewardText;
+    private ImageView equipmentRewardImageView;
+    private TextView equipmentRewardText;
+    private TextView noEquipmentText;
     private TextView shakeInstructionText;
     private Button closeResultButton;
     private int ppAfterEquipmentBonus = 0; // Player PP after equipment bonuses
@@ -85,6 +88,10 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
     private boolean isShowingChestResult = false;
     private boolean isChestOpened = false;
     private int coinsReward = 0;
+    private boolean isVictory = false;
+    private Equipment receivedEquipment = null;
+    private boolean showingEquipment = false;
+    private boolean showingCoins = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -120,6 +127,9 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             chestResultOverlay = findViewById(R.id.chestResultOverlay);
             chestImageView = findViewById(R.id.chestImageView);
             coinsRewardText = findViewById(R.id.coinsRewardText);
+            equipmentRewardImageView = findViewById(R.id.equipmentRewardImageView);
+            equipmentRewardText = findViewById(R.id.equipmentRewardText);
+            noEquipmentText = findViewById(R.id.noEquipmentText);
             shakeInstructionText = findViewById(R.id.shakeInstructionText);
             closeResultButton = findViewById(R.id.closeResultButton);
         } catch (Exception e) {
@@ -322,6 +332,7 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
 
         bossViewModel.getBattleResult().observe(this, result -> {
             if (result != null) {
+                isVictory = result; // Save battle result for equipment chance calculation
                 if (result) {
                     showVictoryMessage();
                 } else {
@@ -392,6 +403,12 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             }
         });
 
+        authViewModel.getReceivedEquipmentLiveData().observe(this, equipment -> {
+            if (equipment != null) {
+                receivedEquipment = equipment; // Save equipment for later display
+            }
+        });
+
         bossViewModel.getErrorMessage().observe(this, error -> {
             if (error != null) {
                 Toast.makeText(this, error, Toast.LENGTH_LONG).show();
@@ -432,7 +449,16 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         });
 
         closeResultButton.setOnClickListener(v -> {
-            closeChestResult();
+            if (showingEquipment) {
+                // Currently showing equipment, switch to coins
+                showCoinsInChest();
+            } else if (showingCoins) {
+                // Currently showing coins, close chest
+                closeChestResult();
+            } else {
+                // Fallback
+                closeChestResult();
+            }
         });
     }
 
@@ -623,22 +649,77 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         // Hide shake instruction
         shakeInstructionText.setVisibility(View.GONE);
 
-        // Show coins reward after animation
+        // Show equipment first if received, otherwise show coins
         chestImageView.postDelayed(() -> {
-            coinsRewardText.setText("You earned " + coinsReward + " coins!");
-            coinsRewardText.setVisibility(View.VISIBLE);
-            closeResultButton.setVisibility(View.VISIBLE);
+            if (receivedEquipment != null) {
+                // Show equipment first
+                showEquipmentInChest(receivedEquipment);
+                showingEquipment = true;
+                showingCoins = false;
+                closeResultButton.setVisibility(View.VISIBLE);
+            } else {
+                // No equipment, show coins directly
+                showCoinsInChest();
+            }
 
-            // TODO: Add coins to user's total coins
             Log.d("BossActivity", "Chest opened! Reward: " + coinsReward + " coins");
         }, 2500); // Wait for animation to complete
-        bossViewModel.rewardUser(coinsReward);
+        bossViewModel.rewardUser(coinsReward, isVictory);
+    }
+
+    private void showCoinsInChest() {
+        coinsRewardText.setText("You earned " + coinsReward + " coins!");
+        coinsRewardText.setVisibility(View.VISIBLE);
+        closeResultButton.setVisibility(View.VISIBLE);
+        showingCoins = true;
+        showingEquipment = false;
+        
+        // Hide equipment elements
+        if (equipmentRewardImageView != null) equipmentRewardImageView.setVisibility(View.GONE);
+        if (equipmentRewardText != null) equipmentRewardText.setVisibility(View.GONE);
+        if (noEquipmentText != null) noEquipmentText.setVisibility(View.GONE);
+    }
+
+    private void showEquipmentInChest(Equipment equipment) {
+        if (equipmentRewardImageView != null && equipmentRewardText != null) {
+            String imageName = equipment.getImageUrl();
+            int resourceId = getResources().getIdentifier(imageName, "drawable", getPackageName());
+            if (resourceId != 0) {
+                equipmentRewardImageView.setImageResource(resourceId);
+            }
+            equipmentRewardText.setText("You found: " + equipment.getName() + "!");
+            equipmentRewardImageView.setVisibility(View.VISIBLE);
+            equipmentRewardText.setVisibility(View.VISIBLE);
+            noEquipmentText.setVisibility(View.GONE);
+            
+            // Hide coins
+            coinsRewardText.setVisibility(View.GONE);
+        }
+    }
+
+    private void showNoEquipment() {
+        if (noEquipmentText != null) {
+            noEquipmentText.setVisibility(View.VISIBLE);
+            equipmentRewardImageView.setVisibility(View.GONE);
+            equipmentRewardText.setVisibility(View.GONE);
+        }
     }
 
     private void closeChestResult() {
         isShowingChestResult = false;
         isChestOpened = false;
         chestResultOverlay.setVisibility(View.GONE);
+
+        // Hide all elements
+        if (equipmentRewardImageView != null) equipmentRewardImageView.setVisibility(View.GONE);
+        if (equipmentRewardText != null) equipmentRewardText.setVisibility(View.GONE);
+        if (noEquipmentText != null) noEquipmentText.setVisibility(View.GONE);
+        if (coinsRewardText != null) coinsRewardText.setVisibility(View.GONE);
+
+        // Reset state for next battle
+        receivedEquipment = null;
+        showingEquipment = false;
+        showingCoins = false;
 
         // Reset to normal boss battle view
         Log.d("BossActivity", "Chest result closed");

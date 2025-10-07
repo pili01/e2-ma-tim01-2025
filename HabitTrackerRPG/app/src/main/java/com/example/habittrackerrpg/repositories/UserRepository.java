@@ -45,6 +45,7 @@ public class UserRepository {
     private final MutableLiveData<List<Equipment>> userEquipmentLiveData;
     private final MutableLiveData<Boolean> userEquipmentUpdatedLiveData;
     private final MutableLiveData<String> repositoryMessageLiveData;
+    private final MutableLiveData<Equipment> receivedEquipmentLiveData;
     private final FirebaseFirestore db;
 
     @Inject
@@ -63,6 +64,7 @@ public class UserRepository {
         userEquipmentLiveData = new MutableLiveData<>();
         userEquipmentUpdatedLiveData = new MutableLiveData<>();
         repositoryMessageLiveData = new MutableLiveData<>();
+        receivedEquipmentLiveData = new MutableLiveData<>();
     }
 
     private List<Equipment> getDefaultEquipmentList() {
@@ -178,7 +180,7 @@ public class UserRepository {
         });
     }
 
-    public void rewardUserForDefeatingBoss(int coinsReward) {
+    public void rewardUserForDefeatingBoss(int coinsReward, boolean isVictory) {
         FirebaseUser fUser = auth.getCurrentUser();
         if (fUser == null) {
             errorLiveData.setValue("No authenticated user.");
@@ -189,15 +191,19 @@ public class UserRepository {
         // Add coins
         updateUserCoins(coinsReward);
 
-        // 20% chance for equipment
+        // Equipment chance: 20% for victory, 10% for half reward
+        double equipmentChance = isVictory ? 1.0 : 0.10;
         double chance = Math.random();
-        Log.d("UserRepository", "Chance for equipment: " + chance);
-        if (chance <= 0.20) {
+        Log.d("UserRepository", "Chance for equipment: " + chance + " (threshold: " + equipmentChance + ", isVictory: " + isVictory + ")");
+        if (chance <= equipmentChance) {
             EquipmentType type = Math.random() <= 0.95 ? EquipmentType.CLOTHING : EquipmentType.WEAPON;
             Log.d("UserRepository", "Rewarding equipment of type: " + type.getDisplayName());
             Equipment equipment = getRandomEquipmentByType(type);
             if (equipment != null) {
-                // Increase quantity or add new equipment
+                // Send equipment to UI first
+                receivedEquipmentLiveData.setValue(equipment);
+                
+                // Then save to Firebase
                 db.collection("users").document(uid).collection("equipment")
                         .document(equipment.getImageUrl())
                         .get()
@@ -675,6 +681,10 @@ public class UserRepository {
         return repositoryMessageLiveData;
     }
 
+    public LiveData<Equipment> getReceivedEquipmentLiveData() {
+        return receivedEquipmentLiveData;
+    }
+
     public void resetValues() {
         successLoginLiveData.setValue(null);
         successSignUpLiveData.setValue(null);
@@ -684,5 +694,6 @@ public class UserRepository {
         userLevelUpdatedLiveData.setValue(false);
         userEquipmentUpdatedLiveData.setValue(false);
         repositoryMessageLiveData.setValue(null);
+        receivedEquipmentLiveData.setValue(null);
     }
 }

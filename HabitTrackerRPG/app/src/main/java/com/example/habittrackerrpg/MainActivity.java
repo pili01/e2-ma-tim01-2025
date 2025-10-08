@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.example.habittrackerrpg.activities.SpecialMissionActivity;
 import com.example.habittrackerrpg.fragments.CalendarFragment;
 import com.example.habittrackerrpg.fragments.CategoryManagementFragment;
 import com.example.habittrackerrpg.fragments.CreateTaskFragment;
@@ -37,6 +38,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private BottomNavigationView bottomNavigationView;
     private Button bossTestButton;
+    private Button specialMissionButton;
     private AuthViewModel authViewModel;
     private TaskViewModel taskViewModel;
 
@@ -67,6 +69,9 @@ public class MainActivity extends AppCompatActivity {
 
         Log.d(TAG, "Postavljam boss test dugme");
         setupBossTestButton();
+        
+        Log.d(TAG, "Postavljam special mission dugme");
+        setupSpecialMissionButton();
 
         // Load default fragment
         if (savedInstanceState == null) {
@@ -178,6 +183,7 @@ public class MainActivity extends AppCompatActivity {
     private void initViews() {
         bottomNavigationView = findViewById(R.id.bottomNavigationView);
         bossTestButton = findViewById(R.id.bossTestButton);
+        specialMissionButton = findViewById(R.id.specialMissionButton);
     }
 
     private void setupBottomNavigation() {
@@ -266,5 +272,13 @@ public class MainActivity extends AppCompatActivity {
             bossTestButton.setAlpha(1.0f); // Vizuelno omogućen
             Log.d(TAG, "Boss button enabled - User level: " + userLevel);
         }
+    }
+
+    private void setupSpecialMissionButton() {
+        specialMissionButton.setOnClickListener(v -> {
+            Log.d(TAG, "Special Mission button clicked");
+            Intent intent = new Intent(MainActivity.this, SpecialMissionActivity.class);
+            startActivity(intent);
+        });
     }
 }

@@ -203,7 +203,8 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
         // Get current user and set initial values
         User currentUser = authViewModel.getCurrentUser().getValue();
         if (currentUser != null) {
-            bossViewModel.setPlayerPowerPoints(currentUser.getPP());
+            // Set PP with equipment bonuses instead of base PP
+            bossViewModel.setPlayerPowerPoints(ppAfterEquipmentBonus);
             bossViewModel.loadCurrentBossForUser(currentUser.getUid(), currentUser.getLevel());
             // Success rate will be calculated in updateTaskSuccessRate()
         } else {
@@ -271,6 +272,9 @@ public class BossActivity extends AppCompatActivity implements SensorEventListen
             Log.d("BONUS", "Bonus of gloves, user get: " + ppBonus + "% additional PP");
         }
         playerPpText.setText("PP : " + ppAfterEquipmentBonus);
+        
+        // Update BossViewModel with new PP value including equipment bonuses
+        bossViewModel.setPlayerPowerPoints(ppAfterEquipmentBonus);
     }
 
     private void calculateRewardsForSaving(List<Equipment> equipmentList) {

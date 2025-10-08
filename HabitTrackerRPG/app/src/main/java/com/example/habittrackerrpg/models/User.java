@@ -13,6 +13,8 @@ public class User {
     private int coins;
     private String avatar;
     private Date createdAt;
+    private String currentMissionId;        // ID aktivne specijalne misije
+    private int specialMissionBadges = 0;   // Broj uspešno završenih misija
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
@@ -100,5 +102,21 @@ public class User {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getCurrentMissionId() {
+        return currentMissionId;
+    }
+
+    public void setCurrentMissionId(String currentMissionId) {
+        this.currentMissionId = currentMissionId;
+    }
+
+    public int getSpecialMissionBadges() {
+        return specialMissionBadges;
+    }
+
+    public void setSpecialMissionBadges(int specialMissionBadges) {
+        this.specialMissionBadges = specialMissionBadges;
     }
 }

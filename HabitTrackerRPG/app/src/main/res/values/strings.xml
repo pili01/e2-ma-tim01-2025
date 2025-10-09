@@ -65,4 +65,15 @@
     <string name="active_equipment">Aktivirana oprema</string>
     <string name="activate_equipment">Aktiviraj opremu</string>
     <string name="aktivirana_oprema">Aktivirana oprema:</string>
+    <string name="prijatelji">Prijatelji</string>
+    <string name="search_friends">Pretraži korisnike po korisničkom imenu</string>
+    <string name="search">Pretraga</string>
+    <string name="scan_qr">Skeniraj QR</string>
+    <string name="friends">Upravljanje prijateljima</string>
+    <string name="posaljiZahtjev">Pošalji zahtjev</string>
+    <string name="prihvatiZahtjev">Prihvati zahtjev</string>
+    <string name="zahtjevPoslan">Zahtjev poslan</string>
+    <string name="mark_as_read">Pročitano</string>
+    <string name="notifications">Obavještenja</string>
+    <string name="nema_obavje_tenja">Nema obavještenja.</string>
 </resources>

@@ -69,7 +69,7 @@ public class MainActivity extends AppCompatActivity {
 
         Log.d(TAG, "Postavljam boss test dugme");
         setupBossTestButton();
-        
+
         Log.d(TAG, "Postavljam special mission dugme");
         setupSpecialMissionButton();
 
@@ -135,7 +135,7 @@ public class MainActivity extends AppCompatActivity {
                 updateBossButtonState(user.getLevel());
             }
         });
-        
+
         authViewModel.getErrorLiveData().observe(this, message -> {
             progress_overlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);
@@ -198,6 +198,8 @@ public class MainActivity extends AppCompatActivity {
                 fragment = new com.example.habittrackerrpg.fragments.CreateTaskFragment();
             } else if (item.getItemId() == R.id.nav_categories) {
                 fragment = new com.example.habittrackerrpg.fragments.CategoryManagementFragment();
+            } else if (item.getItemId() == R.id.nav_notifications) {
+                fragment = new com.example.habittrackerrpg.fragments.NotificationsFragment();
             } else if (item.getItemId() == R.id.nav_profile) {
                 PopupMenu popup = new PopupMenu(this, findViewById(R.id.nav_profile));
                 popup.getMenu().add(getString(R.string.Profile));

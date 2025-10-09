@@ -1,6 +1,8 @@
 package com.example.habittrackerrpg.models;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 public class User {
     private String uid;
@@ -15,9 +17,24 @@ public class User {
     private Date createdAt;
     private String currentMissionId;        // ID aktivne specijalne misije
     private int specialMissionBadges = 0;   // Broj uspešno završenih misija
+    private List<String> friends;          // Lista UID prijatelja
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
+    }
+
+    public void CreateEmptyUser() {
+        this.uid = "dusko";
+        this.username = "";
+        this.email = "";
+        this.title = "Beginner";
+        this.level = 1;
+        this.XP = 0;
+        this.PP = 0;
+        this.coins = 0;
+        this.avatar = "avatar_1"; // Default avatar index
+        this.createdAt = new Date();
+        this.friends = new ArrayList<>();
     }
 
     public User(String username, String email, String avatar) {
@@ -31,35 +48,45 @@ public class User {
         this.coins = 0;
         this.avatar = avatar; // Default avatar index
         this.createdAt = new Date();
+        this.friends = new ArrayList<>();
     }
 
     public String getUid() {
         return uid;
     }
+
     public String getUsername() {
         return username;
     }
+
     public String getEmail() {
         return email;
     }
+
     public String getTitle() {
         return title;
     }
+
     public int getLevel() {
         return level;
     }
+
     public int getXP() {
         return XP;
     }
+
     public int getPP() {
         return PP;
     }
+
     public int getCoins() {
         return coins;
     }
+
     public String getAvatar() {
         return avatar;
     }
+
     public Date getCreatedAt() {
         return createdAt;
     }
@@ -118,5 +145,13 @@ public class User {
 
     public void setSpecialMissionBadges(int specialMissionBadges) {
         this.specialMissionBadges = specialMissionBadges;
+    }
+
+    public List<String> getFriends() {
+        return friends;
+    }
+
+    public void setFriends(List<String> friends) {
+        this.friends = friends;
     }
 }

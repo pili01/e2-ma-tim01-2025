@@ -1,28 +1,17 @@
 package com.example.habittrackerrpg.viewmodels;
 
-import android.content.Context;
-import android.util.Log;
-import android.widget.Toast;
-
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
-import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.fragments.LoginFragment;
 import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.repositories.UserRepository;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthUserCollisionException;
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 import javax.inject.Inject;
 
@@ -51,6 +40,7 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<Boolean> userEquipmentUpdatedLiveData;
     private final LiveData<String> repositoryMessageLiveData;
     private final LiveData<Equipment> receivedEquipmentLiveData;
+    private final LiveData<User> userProfileLiveData;
 
     @Inject
     public AuthViewModel(UserRepository userRepository) {
@@ -62,13 +52,18 @@ public class AuthViewModel extends ViewModel {
         successPasswordUpdateLiveData = userRepository.getSuccessPasswordUpdateLiveData();
         errorLiveData = userRepository.getErrorLiveData();
         errorUpdateLiveData = userRepository.getErrorUpdateLiveData();
-        currentUser = userRepository.getUserLiveData();
+        currentUser = userRepository.getCurrentUserLiveData();
         updateUserLiveData = userRepository.getUpdateUserLiveData();
         userLevelUpdatedLiveData = userRepository.getUserLevelUpdatedLiveData();
         userEquipmentLiveData = userRepository.getUserEquipmentLiveData();
         userEquipmentUpdatedLiveData = userRepository.getUserEquipmentUpdatedLiveData();
         repositoryMessageLiveData = userRepository.getRepositoryMessageLiveData();
         receivedEquipmentLiveData = userRepository.getReceivedEquipmentLiveData();
+        userProfileLiveData = userRepository.getUserProfileLiveData();
+    }
+
+    public void fetchUserById(String uid) {
+        userRepository.fetchUserById(uid);
     }
 
     public void fetchCurrentUser() {
@@ -226,5 +221,9 @@ public class AuthViewModel extends ViewModel {
 
     public void resetValues() {
         userRepository.resetValues();
+    }
+
+    public LiveData<User> getUserProfileLiveData() {
+        return userProfileLiveData;
     }
 }

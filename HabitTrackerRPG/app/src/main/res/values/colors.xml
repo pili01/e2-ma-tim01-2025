@@ -2,6 +2,7 @@
 <resources>
     <!-- Primary -->
     <color name="primary_color">#2962FF</color>
+    <color name="transparent_primary_color">#772962FF</color>
     <color name="primary_variant">#0039CB</color>
     <color name="on_primary">#FFFFFF</color>
 

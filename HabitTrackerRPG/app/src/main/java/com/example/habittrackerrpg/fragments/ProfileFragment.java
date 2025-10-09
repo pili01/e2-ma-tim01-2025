@@ -14,12 +14,17 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.habittrackerrpg.AuthActivity;
 import com.example.habittrackerrpg.adapters.EquipmentAdapter;
 import com.example.habittrackerrpg.enums.EquipmentType;
+import com.example.habittrackerrpg.enums.NotificationType;
+import com.example.habittrackerrpg.enums.RequestResponseStatus;
 import com.example.habittrackerrpg.models.Equipment;
+import com.example.habittrackerrpg.viewmodels.FriendsViewModel;
+import com.example.habittrackerrpg.viewmodels.NotificationsViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.firebase.auth.FirebaseAuth;
 import com.journeyapps.barcodescanner.BarcodeEncoder;
 import com.google.zxing.BarcodeFormat;
 
+import android.text.Layout;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -37,6 +42,7 @@ import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
+import java.util.Objects;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
@@ -45,6 +51,7 @@ public class ProfileFragment extends Fragment {
 
     private static final String ARG_PARAM1 = "user_id";
     private String userId;
+    private String myId;
     private Boolean isMyProfile = false;
     private Boolean passwordChangeVisible = false;
 
@@ -82,19 +89,28 @@ public class ProfileFragment extends Fragment {
         // Initialize AuthViewModel and other UI components here
 
         AuthViewModel authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
+        NotificationsViewModel notificationsViewModel = new ViewModelProvider(requireActivity()).get(NotificationsViewModel.class);
+
+        FriendsViewModel friendsViewModel = new ViewModelProvider(requireActivity()).get(FriendsViewModel.class);
+
+        authViewModel.getUserProfileLiveData().observe(getViewLifecycleOwner(), userProfile -> {
+            if (userProfile != null) {
+                fillProfileData(view, userProfile);
+                authViewModel.clearMessages();
+            }
+        });
 
         User user = null;
-        if (userId.equals(authViewModel.getCurrentUser().getValue().getUid())) {
+        myId = Objects.requireNonNull(authViewModel.getCurrentUser().getValue()).getUid();
+        User loggedInUser = authViewModel.getCurrentUser().getValue();
+        if (userId.equals(myId)) {
             user = authViewModel.getCurrentUser().getValue();
             isMyProfile = true;
+        } else {
+            authViewModel.fetchUserById(userId);
         }
-        if (user == null) {
-            // Handle the case where user is null (e.g., redirect to login)
-            Toast.makeText(getContext(), "User not logged in", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        int resId = getResources().getIdentifier(user.getAvatar(), "drawable", requireContext().getPackageName());
 
+        setupQRCode(view, userId);
         Button showPasswordChangeButton = view.findViewById(R.id.show_password_change);
         Button cancelPasswordChangeButton = view.findViewById(R.id.cancel_password_change);
         Button confirmPasswordChangeButton = view.findViewById(R.id.change_password_button);
@@ -107,9 +123,22 @@ public class ProfileFragment extends Fragment {
         TextView newPasswordInput = view.findViewById(R.id.new_password_input);
         TextView confirmNewPasswordInput = view.findViewById(R.id.confirm_new_password_input);
         ImageView statisticsButton = view.findViewById(R.id.statistics_icon);
-        ImageView progressButton = view.findViewById(R.id.progress_icon);
+        ImageView profileActionButton = view.findViewById(R.id.profile_action_icon);
+        ImageView friendsButton = view.findViewById(R.id.friends_icon);
+        TextView profileActionLabel = view.findViewById(R.id.profile_action_text);
         ImageView storeButton = view.findViewById(R.id.store_icon);
+        LinearLayout statisticsLayout = view.findViewById(R.id.statistics_linear);
+        LinearLayout storeLayout = view.findViewById(R.id.store_linear);
+        LinearLayout friendsLayout = view.findViewById(R.id.friends_linear);
+        LinearLayout sendRequestLayout = view.findViewById(R.id.send_request_linear);
+        ImageView sendRequestButton = view.findViewById(R.id.send_request_button);
+        LinearLayout acceptRequestLayout = view.findViewById(R.id.accept_request_linear);
+        ImageView acceptRequestButton = view.findViewById(R.id.accept_request_button);
+        LinearLayout requestSentLayout = view.findViewById(R.id.request_sent_linear);
+        LinearLayout friends_already_linear = view.findViewById(R.id.friends_already_linear);
+        LinearLayout progressLayout = view.findViewById(R.id.progress_layout);
 
+        fillProfileData(view, user);
         if (isMyProfile) {
             showPasswordChangeButton.setVisibility(View.VISIBLE);
             showPasswordChangeButton.setOnClickListener(v -> {
@@ -122,7 +151,12 @@ public class ProfileFragment extends Fragment {
                 }
             });
         } else {
+            statisticsLayout.setVisibility(View.GONE);
+            storeLayout.setVisibility(View.GONE);
+            friendsLayout.setVisibility(View.GONE);
             privateInfoLayout.setVisibility(View.GONE);
+            progressLayout.setVisibility(View.GONE);
+            friendsViewModel.checkIfRequestSent(userId);
         }
 
         cancelPasswordChangeButton.setOnClickListener(v -> {
@@ -178,7 +212,7 @@ public class ProfileFragment extends Fragment {
                     .commit();
         });
 
-        progressButton.setOnClickListener(v -> {
+        profileActionButton.setOnClickListener(v -> {
             requireActivity().getSupportFragmentManager()
                     .beginTransaction()
                     .replace(R.id.fragmentContainer, new ProgressFragment())
@@ -194,26 +228,13 @@ public class ProfileFragment extends Fragment {
                     .commit();
         });
 
-        ImageView profileImageView = view.findViewById(R.id.profile_avatar);
-        profileImageView.setImageResource(resId == 0 ? R.drawable.avatar_1 : resId);
-
-        TextView usernameText = view.findViewById(R.id.profile_username);
-        usernameText.setText(user.getUsername());
-
-        TextView titleText = view.findViewById(R.id.profile_title);
-        titleText.setText(getString(R.string.title) + user.getTitle());
-
-        TextView levelText = view.findViewById(R.id.profile_level);
-        levelText.setText(getString(R.string.level) + ": " + String.valueOf(user.getLevel()));
-
-        TextView xpText = view.findViewById(R.id.profile_xp);
-        xpText.setText(getString(R.string.xp) + ": " + String.valueOf(user.getXP()));
-
-        TextView ppText = view.findViewById(R.id.profile_power_points);
-        ppText.setText(getString(R.string.PP) + ": " + String.valueOf(user.getPP()));
-
-        TextView coinsText = view.findViewById(R.id.profile_coins);
-        coinsText.setText(getString(R.string.coins) + ": " + String.valueOf(user.getCoins()));
+        friendsButton.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new FriendsFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
 
         RecyclerView recyclerView = view.findViewById(R.id.profile_equipment_list);
         recyclerView.setLayoutManager(
@@ -229,7 +250,72 @@ public class ProfileFragment extends Fragment {
             }
         });
 
-        setupQRCode(view, user);
+        friendsViewModel.getRequestSentToUserLiveData().observe(getViewLifecycleOwner(), status -> {
+            if (status != null) {
+                if (status == RequestResponseStatus.SENT) {
+                    requestSentLayout.setVisibility(View.VISIBLE);
+                } else if (status == RequestResponseStatus.RECEIVED) {
+                    acceptRequestLayout.setVisibility(View.VISIBLE);
+                } else {
+                    if (isMyProfile) return;
+                    if (loggedInUser.getFriends() == null || loggedInUser.getFriends().isEmpty() || !loggedInUser.getFriends().contains(userId)) {
+                        sendRequestLayout.setVisibility(View.VISIBLE);
+                    } else {
+                        friends_already_linear.setVisibility(View.VISIBLE);
+                    }
+                }
+                friendsViewModel.clearMessages();
+            }
+        });
+
+        sendRequestButton.setOnClickListener(v -> {
+            friendsViewModel.sendFriendRequest(userId);
+        });
+
+        friendsViewModel.getRequestSentLiveData().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                if (message.equals("Friend request accepted.")) {
+                    acceptRequestLayout.setVisibility(View.GONE);
+                    friends_already_linear.setVisibility(View.VISIBLE);
+                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "Friend request accepted", NotificationType.FRIEND_REQUEST);
+                } else if (message.equals("Friend request sent.")) {
+                    sendRequestLayout.setVisibility(View.GONE);
+                    requestSentLayout.setVisibility(View.VISIBLE);
+                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "New friend request", NotificationType.FRIEND_REQUEST);
+                }
+                friendsViewModel.clearMessages();
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+            }
+        });
+
+        acceptRequestButton.setOnClickListener(v -> {
+            friendsViewModel.acceptFriendRequest(userId);
+        });
+
+    }
+
+    @SuppressLint("SetTextI18n")
+    private void fillProfileData(View view, User user) {
+        if (user == null) {
+            user = new User();
+            user.CreateEmptyUser();
+        }
+        ImageView profileImageView = view.findViewById(R.id.profile_avatar);
+        TextView usernameText = view.findViewById(R.id.profile_username);
+        TextView titleText = view.findViewById(R.id.profile_title);
+        TextView levelText = view.findViewById(R.id.profile_level);
+        TextView xpText = view.findViewById(R.id.profile_xp);
+        TextView ppText = view.findViewById(R.id.profile_power_points);
+        TextView coinsText = view.findViewById(R.id.profile_coins);
+        int resId = getResources().getIdentifier(user.getAvatar(), "drawable", requireContext().getPackageName());
+
+        profileImageView.setImageResource(resId == 0 ? R.drawable.avatar_1 : resId);
+        usernameText.setText(user.getUsername());
+        titleText.setText(getString(R.string.title) + user.getTitle());
+        levelText.setText(getString(R.string.level) + ": " + String.valueOf(user.getLevel()));
+        xpText.setText(getString(R.string.xp) + ": " + String.valueOf(user.getXP()));
+        ppText.setText(getString(R.string.PP) + ": " + String.valueOf(user.getPP()));
+        coinsText.setText(getString(R.string.coins) + ": " + String.valueOf(user.getCoins()));
     }
 
     @SuppressLint("SetTextI18n")
@@ -268,10 +354,9 @@ public class ProfileFragment extends Fragment {
 
     }
 
-    public void setupQRCode(View view, User user) {
+    public void setupQRCode(View view, String userId) {
         ImageView qrImageView = view.findViewById(R.id.profile_qr_code);
-        String userData = user.getUid();
-        if (userData == null) {
+        if (userId == null) {
             Log.e("ProfileFragment", "User data for QR code is null");
             Toast.makeText(requireContext(), "Unable to generate qr code", Toast.LENGTH_SHORT).show();
             return;
@@ -279,7 +364,7 @@ public class ProfileFragment extends Fragment {
 
         try {
             BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
-            Bitmap bitmap = barcodeEncoder.encodeBitmap(userData, BarcodeFormat.QR_CODE, 400, 400);
+            Bitmap bitmap = barcodeEncoder.encodeBitmap(userId, BarcodeFormat.QR_CODE, 400, 400);
             qrImageView.setImageBitmap(bitmap);
         } catch (Exception e) {
             e.printStackTrace();

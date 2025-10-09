@@ -52,7 +52,7 @@ dependencies {
     implementation libs.core
     implementation libs.zxing.android.embedded
     implementation libs.mpandroidchart
-
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     
     implementation libs.room.runtime
     annotationProcessor libs.room.compiler

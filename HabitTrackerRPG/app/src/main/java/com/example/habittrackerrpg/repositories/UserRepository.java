@@ -1,7 +1,6 @@
 package com.example.habittrackerrpg.repositories;
 
 import android.util.Log;
-import android.widget.Toast;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -34,7 +33,8 @@ public class UserRepository {
     private static final String TAG = "UserRepository";
     private final FirebaseAuth auth;
     private final StatisticsRepository statisticsRepository;
-    private final MutableLiveData<User> userLiveData;
+    private final MutableLiveData<User> currentUserLiveData;
+    private final MutableLiveData<User> userProfileLiveData;
     private final MutableLiveData<String> successLoginLiveData;
     private final MutableLiveData<String> successSignUpLiveData;
     private final MutableLiveData<String> successPasswordUpdateLiveData;
@@ -51,7 +51,8 @@ public class UserRepository {
     @Inject
     public UserRepository(StatisticsRepository statisticsRepository) {
         auth = FirebaseAuth.getInstance();
-        userLiveData = new MutableLiveData<>();
+        currentUserLiveData = new MutableLiveData<>();
+        userProfileLiveData = new MutableLiveData<>();
         successLoginLiveData = new MutableLiveData<>();
         successSignUpLiveData = new MutableLiveData<>();
         successPasswordUpdateLiveData = new MutableLiveData<>();
@@ -106,12 +107,11 @@ public class UserRepository {
             return;
         }
         String uid = fUser.getUid();
-        Query query = db.collection("users").document(uid).collection("equipment");
-        if (!all) {
-            query = query.whereGreaterThan("quantity", 0);
-        }
+        Query query = db.collection("users").document(userId).collection("equipment");
         if (!uid.equals(userId)) {
             query = query.whereGreaterThan("activatedQuantity", 0);
+        } else if (!all) {
+            query = query.whereGreaterThan("quantity", 0);
         }
 
         query.get().addOnCompleteListener(querySnapshot -> {
@@ -202,7 +202,7 @@ public class UserRepository {
             if (equipment != null) {
                 // Send equipment to UI first
                 receivedEquipmentLiveData.setValue(equipment);
-                
+
                 // Then save to Firebase
                 db.collection("users").document(uid).collection("equipment")
                         .document(equipment.getImageUrl())
@@ -300,7 +300,7 @@ public class UserRepository {
 
                         db.collection("users").document(uid).set(user).addOnCompleteListener(updateTask -> {
                             if (updateTask.isSuccessful()) {
-                                userLiveData.setValue(user);
+                                currentUserLiveData.setValue(user);
                                 updateUserLiveData.setValue(true);
                                 if (user.getLevel() > oldLevel) {
                                     userLevelUpdatedLiveData.setValue(true);
@@ -377,7 +377,34 @@ public class UserRepository {
                         User user = task.getResult().toObject(User.class);
                         if (user != null) {
                             user.setUid(uid);
-                            userLiveData.setValue(user);
+                            currentUserLiveData.setValue(user);
+                        } else {
+                            errorLiveData.setValue("Failed to parse user data.");
+                        }
+                    } else {
+                        errorLiveData.setValue("User data does not exist.");
+                    }
+                } else {
+                    Exception e = task.getException();
+                    errorLiveData.setValue("Error fetching user data: " + (e != null ? e.getMessage() : "Unknown error"));
+                }
+            });
+        } else {
+            errorLiveData.setValue("No authenticated user.");
+        }
+    }
+
+    public void fetchUserById(String userId) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+
+            db.collection("users").document(userId).get().addOnCompleteListener(task -> {
+                if (task.isSuccessful()) {
+                    if (task.getResult() != null && task.getResult().exists()) {
+                        User user = task.getResult().toObject(User.class);
+                        if (user != null) {
+                            user.setUid(userId);
+                            userProfileLiveData.setValue(user);
                         } else {
                             errorLiveData.setValue("Failed to parse user data.");
                         }
@@ -631,8 +658,8 @@ public class UserRepository {
         return null; // No errors
     }
 
-    public MutableLiveData<User> getUserLiveData() {
-        return userLiveData;
+    public MutableLiveData<User> getCurrentUserLiveData() {
+        return currentUserLiveData;
     }
 
     public MutableLiveData<String> getSuccessLoginLiveData() {
@@ -651,6 +678,7 @@ public class UserRepository {
         successLoginLiveData.setValue(null);
         successSignUpLiveData.setValue(null);
         errorLiveData.setValue(null);
+        userProfileLiveData.setValue(null);
     }
 
     public LiveData<String> getSuccessPasswordUpdateLiveData() {
@@ -675,6 +703,10 @@ public class UserRepository {
 
     public LiveData<Boolean> getUserEquipmentUpdatedLiveData() {
         return userEquipmentUpdatedLiveData;
+    }
+
+    public LiveData<User> getUserProfileLiveData() {
+        return userProfileLiveData;
     }
 
     public LiveData<String> getRepositoryMessageLiveData() {

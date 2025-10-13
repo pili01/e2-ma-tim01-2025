@@ -177,18 +177,31 @@ public class MemberProgress {
 
     // NEW: Add task completion with separate difficulty and priority handling
     public void addTaskCompletion(int difficulty, int priority) {
-        // Update easy tasks counter based on difficulty (1-2) or priority (1-2)
-        if (difficulty <= 2 || priority <= 2) {
-            if (easyTasksCompleted < 10) {
-                easyTasksCompleted++;
-            }
+        // Calculate how many times this task should count based on difficulty and priority
+        int easyCount = 0;
+        int hardCount = 0;
+        
+        // Check difficulty contribution
+        if (difficulty <= 2) {
+            easyCount++;
+        } else if (difficulty >= 3) {
+            hardCount++;
         }
         
-        // Update hard tasks counter based on difficulty (3-4) or priority (3-4)
-        if (difficulty >= 3 || priority >= 3) {
-            if (hardTasksCompleted < 6) {
-                hardTasksCompleted++;
-            }
+        // Check priority contribution  
+        if (priority <= 2) {
+            easyCount++;
+        } else if (priority >= 3) {
+            hardCount++;
+        }
+        
+        // Update counters with calculated counts
+        if (easyCount > 0) {
+            easyTasksCompleted = Math.min(easyTasksCompleted + easyCount, 10);
+        }
+        
+        if (hardCount > 0) {
+            hardTasksCompleted = Math.min(hardTasksCompleted + hardCount, 6);
         }
     }
 

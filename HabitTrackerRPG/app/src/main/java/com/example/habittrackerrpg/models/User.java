@@ -15,10 +15,9 @@ public class User {
     private int coins;
     private String avatar;
     private Date createdAt;
-    private String currentMissionId;        // ID aktivne specijalne misije
     private int specialMissionBadges = 0;   // Broj uspešno završenih misija
     private List<String> friends;          // Lista UID prijatelja
-    private String allianceId;          // ID alijanse kojoj korisnik pripada
+    private String allianceId;              // ID alijanse kojoj korisnik pripada
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
@@ -132,12 +131,12 @@ public class User {
         this.createdAt = createdAt;
     }
 
-    public String getCurrentMissionId() {
-        return currentMissionId;
+    public String getAllianceId() {
+        return allianceId;
     }
 
-    public void setCurrentMissionId(String currentMissionId) {
-        this.currentMissionId = currentMissionId;
+    public void setAllianceId(String allianceId) {
+        this.allianceId = allianceId;
     }
 
     public int getSpecialMissionBadges() {
@@ -156,11 +155,4 @@ public class User {
         this.friends = friends;
     }
 
-    public String getAllianceId() {
-        return allianceId;
-    }
-
-    public void setAllianceId(String allianceId) {
-        this.allianceId = allianceId;
-    }
 }

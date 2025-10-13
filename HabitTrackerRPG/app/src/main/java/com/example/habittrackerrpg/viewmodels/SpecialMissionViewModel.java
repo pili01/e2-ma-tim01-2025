@@ -31,6 +31,8 @@ public class SpecialMissionViewModel extends AndroidViewModel {
     private final LiveData<SpecialMission> currentMission;
     private final LiveData<String> errorMessage;
     private final LiveData<Boolean> missionUpdated;
+    private final LiveData<Boolean> missionCreated;
+    private final LiveData<Boolean> leaderHasActiveMission;
     
     private final MutableLiveData<MemberProgress> userProgress;
     private final MutableLiveData<List<MemberProgress>> allMembersProgress;
@@ -46,9 +48,21 @@ public class SpecialMissionViewModel extends AndroidViewModel {
         this.currentMission = repository.getCurrentMissionLiveData();
         this.errorMessage = repository.getErrorLiveData();
         this.missionUpdated = repository.getMissionUpdatedLiveData();
+        this.missionCreated = repository.getMissionCreatedLiveData();
+        this.leaderHasActiveMission = repository.getLeaderHasActiveMissionLiveData();
         
         this.userProgress = new MutableLiveData<>();
         this.allMembersProgress = new MutableLiveData<>();
+    }
+
+    // Load mission for alliance
+    public void loadMissionForAlliance(String allianceId) {
+        repository.getActiveMissionForAlliance(allianceId);
+    }
+
+    // Check if leader has active mission
+    public void checkLeaderHasActiveMission(String leaderId) {
+        repository.checkLeaderHasActiveMission(leaderId);
     }
 
     // Load mission for user
@@ -59,6 +73,11 @@ public class SpecialMissionViewModel extends AndroidViewModel {
     // Load mission by ID
     public void loadMissionById(String missionId) {
         repository.getMissionById(missionId);
+    }
+
+    // Create new mission for alliance
+    public void createMissionForAlliance(String allianceId) {
+        repository.createMissionForAlliance(allianceId);
     }
 
     // Create new mission (for testing - hardcoded alliance)
@@ -129,6 +148,14 @@ public class SpecialMissionViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getMissionUpdated() {
         return missionUpdated;
+    }
+
+    public LiveData<Boolean> getMissionCreated() {
+        return missionCreated;
+    }
+
+    public LiveData<Boolean> getLeaderHasActiveMission() {
+        return leaderHasActiveMission;
     }
 
     public LiveData<MemberProgress> getUserProgress() {

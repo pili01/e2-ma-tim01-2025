@@ -1,5 +1,7 @@
 package com.example.habittrackerrpg.models;
 
+import com.google.firebase.firestore.PropertyName;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -118,10 +120,12 @@ public class SpecialMission {
         this.endDate = endDate; 
     }
 
+    @PropertyName("active")
     public boolean isActive() { 
         return isActive; 
     }
     
+    @PropertyName("active")
     public void setActive(boolean active) { 
         isActive = active; 
     }

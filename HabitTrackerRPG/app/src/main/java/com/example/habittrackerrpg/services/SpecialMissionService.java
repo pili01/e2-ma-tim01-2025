@@ -24,7 +24,36 @@ public class SpecialMissionService {
         this.repository = repository;
     }
 
-    // Process shop purchase
+    // Process shop purchase - OVERLOADED for automatic mission finding
+    public void processShopPurchase(String userId) {
+        // First find the active mission for this user
+        repository.getActiveMissionForUser(userId);
+        
+        // Use a single-use observer to avoid infinite loops
+        androidx.lifecycle.Observer<SpecialMission> observer = new androidx.lifecycle.Observer<SpecialMission>() {
+            @Override
+            public void onChanged(SpecialMission mission) {
+                if (mission != null) {
+                    String missionId = mission.getMissionId();
+                    MemberProgress progress = mission.getMemberProgressById(userId);
+                    if (progress != null) {
+                        int damage = progress.addShopPurchase();
+                        if (damage > 0) {
+                            repository.updateMemberProgress(missionId, userId, progress);
+                            repository.dealDamageToBoss(missionId, damage);
+                            Log.d(TAG, "Shop purchase processed: " + damage + " HP dealt for user: " + userId);
+                        }
+                    }
+                }
+                // Remove observer after first use to prevent infinite loop
+                repository.getCurrentMissionLiveData().removeObserver(this);
+            }
+        };
+        
+        repository.getCurrentMissionLiveData().observeForever(observer);
+    }
+
+    // Process shop purchase - ORIGINAL method with missionId
     public void processShopPurchase(String missionId, String userId) {
         repository.getMissionById(missionId);
         repository.getCurrentMissionLiveData().observeForever(mission -> {
@@ -42,7 +71,36 @@ public class SpecialMissionService {
         });
     }
 
-    // Process successful boss attack
+    // Process successful boss attack - OVERLOADED for automatic mission finding
+    public void processBossAttack(String userId) {
+        // First find the active mission for this user
+        repository.getActiveMissionForUser(userId);
+        
+        // Use a single-use observer to avoid infinite loops
+        androidx.lifecycle.Observer<SpecialMission> observer = new androidx.lifecycle.Observer<SpecialMission>() {
+            @Override
+            public void onChanged(SpecialMission mission) {
+                if (mission != null) {
+                    String missionId = mission.getMissionId();
+                    MemberProgress progress = mission.getMemberProgressById(userId);
+                    if (progress != null) {
+                        int damage = progress.addBossAttack();
+                        if (damage > 0) {
+                            repository.updateMemberProgress(missionId, userId, progress);
+                            repository.dealDamageToBoss(missionId, damage);
+                            Log.d(TAG, "Boss attack processed: " + damage + " HP dealt for user: " + userId);
+                        }
+                    }
+                }
+                // Remove observer after first use to prevent infinite loop
+                repository.getCurrentMissionLiveData().removeObserver(this);
+            }
+        };
+        
+        repository.getCurrentMissionLiveData().observeForever(observer);
+    }
+
+    // Process successful boss attack - ORIGINAL method with missionId
     public void processBossAttack(String missionId, String userId) {
         repository.getMissionById(missionId);
         repository.getCurrentMissionLiveData().observeForever(mission -> {
@@ -60,31 +118,76 @@ public class SpecialMissionService {
         });
     }
 
-    // Process task completion
-    public void processTaskCompletion(String missionId, String userId, Task task) {
-        repository.getMissionById(missionId);
-        repository.getCurrentMissionLiveData().observeForever(mission -> {
-            if (mission != null) {
-                MemberProgress progress = mission.getMemberProgressById(userId);
-                if (progress != null) {
-                    int damage = 0;
-                    
-                    // Check if task qualifies as "easy" (veoma lak, lak, normalan, važan)
-                    if (isEasyTask(task)) {
-                        damage = progress.addEasyTask(task.getDifficulty(), task.getPriority());
-                    } else {
-                        // Hard tasks (težak, ekstremno težak, ekstremno važan, specijalan)
-                        damage = progress.addHardTask();
-                    }
-                    
-                    if (damage > 0) {
-                        repository.updateMemberProgress(missionId, userId, progress);
-                        repository.dealDamageToBoss(missionId, damage);
-                        Log.d(TAG, "Task completion processed: " + damage + " HP dealt");
+    // Process task completion - OVERLOADED for automatic mission finding
+    public void processTaskCompletion(String userId, Task task) {
+        // First find the active mission for this user
+        repository.getActiveMissionForUser(userId);
+        
+        // Use a single-use observer to avoid infinite loops
+        androidx.lifecycle.Observer<SpecialMission> observer = new androidx.lifecycle.Observer<SpecialMission>() {
+            @Override
+            public void onChanged(SpecialMission mission) {
+                if (mission != null) {
+                    String missionId = mission.getMissionId();
+                    MemberProgress progress = mission.getMemberProgressById(userId);
+                    if (progress != null) {
+                        // Calculate damage based on BOTH difficulty AND priority separately
+                        int difficultyDamage = calculateDifficultyDamage(task.getDifficulty());
+                        int priorityDamage = calculatePriorityDamage(task.getPriority());
+                        int totalDamage = difficultyDamage + priorityDamage;
+                        
+                        // Update progress counters based on difficulty and priority
+                        progress.addTaskCompletion(task.getDifficulty(), task.getPriority());
+                        
+                        if (totalDamage > 0) {
+                            progress.addTotalDamage(totalDamage);
+                            repository.updateMemberProgress(missionId, userId, progress);
+                            repository.dealDamageToBoss(missionId, totalDamage);
+                            Log.d(TAG, "Task completion processed: " + totalDamage + " HP dealt (difficulty: " + difficultyDamage + ", priority: " + priorityDamage + ") for user: " + userId);
+                        }
                     }
                 }
+                // Remove observer after first use to prevent infinite loop
+                repository.getCurrentMissionLiveData().removeObserver(this);
             }
-        });
+        };
+        
+        repository.getCurrentMissionLiveData().observeForever(observer);
+    }
+
+    // Process task completion - ORIGINAL method with missionId
+    public void processTaskCompletion(String missionId, String userId, Task task) {
+        repository.getMissionById(missionId);
+        
+        // Use a single-use observer to avoid infinite loops
+        androidx.lifecycle.Observer<SpecialMission> observer = new androidx.lifecycle.Observer<SpecialMission>() {
+            @Override
+            public void onChanged(SpecialMission mission) {
+                if (mission != null) {
+                    MemberProgress progress = mission.getMemberProgressById(userId);
+                    if (progress != null) {
+                        // Calculate damage based on BOTH difficulty AND priority separately
+                        int difficultyDamage = calculateDifficultyDamage(task.getDifficulty());
+                        int priorityDamage = calculatePriorityDamage(task.getPriority());
+                        int totalDamage = difficultyDamage + priorityDamage;
+                        
+                        // Update progress counters based on difficulty and priority
+                        progress.addTaskCompletion(task.getDifficulty(), task.getPriority());
+                        
+                        if (totalDamage > 0) {
+                            progress.addTotalDamage(totalDamage);
+                            repository.updateMemberProgress(missionId, userId, progress);
+                            repository.dealDamageToBoss(missionId, totalDamage);
+                            Log.d(TAG, "Task completion processed: " + totalDamage + " HP dealt (difficulty: " + difficultyDamage + ", priority: " + priorityDamage + ")");
+                        }
+                    }
+                }
+                // Remove observer after first use to prevent infinite loop
+                repository.getCurrentMissionLiveData().removeObserver(this);
+            }
+        };
+        
+        repository.getCurrentMissionLiveData().observeForever(observer);
     }
 
     // Process message sent (daily tracking)
@@ -135,18 +238,26 @@ public class SpecialMissionService {
         }
     }
 
-    // Helper: Check if task is "easy" (veoma lak, lak, normalan, važan)
-    private boolean isEasyTask(Task task) {
-        int difficulty = task.getDifficulty();
-        int priority = task.getPriority();
-        
-        // Veoma lak (1), Lak (2)
-        boolean isEasyDifficulty = difficulty == 1 || difficulty == 2;
-        
-        // Normalan (1), Važan (2)
-        boolean isEasyPriority = priority == 1 || priority == 2;
-        
-        return isEasyDifficulty || isEasyPriority;
+    // Helper: Calculate damage based on difficulty
+    private int calculateDifficultyDamage(int difficulty) {
+        switch (difficulty) {
+            case 1: return 1; // Veoma lak
+            case 2: return 1; // Lak  
+            case 3: return 4; // Težak
+            case 4: return 4; // Ekstremno težak
+            default: return 0;
+        }
+    }
+
+    // Helper: Calculate damage based on priority
+    private int calculatePriorityDamage(int priority) {
+        switch (priority) {
+            case 1: return 1; // Normalan
+            case 2: return 1; // Važan
+            case 3: return 4; // Ekstremno važan
+            case 4: return 4; // Specijalan
+            default: return 0;
+        }
     }
 
     // Helper: Get current day key for message tracking

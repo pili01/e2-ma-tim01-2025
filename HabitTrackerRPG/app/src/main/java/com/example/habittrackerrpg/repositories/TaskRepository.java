@@ -12,6 +12,7 @@ import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.enums.TaskStatus;
 import com.example.habittrackerrpg.models.TaskCategory;
 import com.example.habittrackerrpg.utils.XpManager;
+import com.example.habittrackerrpg.services.SpecialMissionService;
 
 import java.util.HashMap;
 import java.util.List;
@@ -28,6 +29,7 @@ public class TaskRepository {
     private final TaskDao taskDao;
     private final StatisticsRepository statisticsRepository;
     private final UserRepository userRepository;
+    private final SpecialMissionService specialMissionService;
     private final MutableLiveData<Map<String, Integer>> taskCountsLiveData;
     private final MutableLiveData<Map<Integer, Integer>> tasksCompletedByCategoryLiveData;
     private final MutableLiveData<Float> averageDifficultyOfCompletedTasks;
@@ -35,13 +37,14 @@ public class TaskRepository {
     private final Executor executor = Executors.newSingleThreadExecutor();
 
     @Inject
-    public TaskRepository(TaskDao taskDao,UserRepository userRepository,StatisticsRepository statisticsRepository) {
+    public TaskRepository(TaskDao taskDao, UserRepository userRepository, StatisticsRepository statisticsRepository, SpecialMissionService specialMissionService) {
         this.taskDao = taskDao;
+        this.userRepository = userRepository;
+        this.statisticsRepository = statisticsRepository;
+        this.specialMissionService = specialMissionService;
         this.taskCountsLiveData = new MutableLiveData<>();
         this.tasksCompletedByCategoryLiveData = new MutableLiveData<>();
         this.averageDifficultyOfCompletedTasks = new MutableLiveData<>();
-        this.statisticsRepository = statisticsRepository;
-        this.userRepository = userRepository;
     }
 
     // Basic CRUD operations
@@ -307,6 +310,21 @@ public class TaskRepository {
             // Prosleđuje stvarne izračunate vrednosti (ne hardkodirane 1, 10)
             userRepository.updateUserXp(difficultyXp, priorityXp);
             Log.d(TAG, "User XP increased for completing task: " + task.getName());
+            
+            // SPECIAL MISSION LOGIC: Process on main thread
+            if (task.getUserId() != null) {
+                processSpecialMissionTaskCompletion(task.getUserId(), task);
+            }
+        });
+    }
+
+    // Process special mission task completion on main thread
+    private void processSpecialMissionTaskCompletion(String userId, Task task) {
+        // Use main thread for LiveData operations
+        android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        mainHandler.post(() -> {
+            specialMissionService.processTaskCompletion(userId, task);
+            Log.d(TAG, "Special mission task completion processed for user: " + userId);
         });
     }
 

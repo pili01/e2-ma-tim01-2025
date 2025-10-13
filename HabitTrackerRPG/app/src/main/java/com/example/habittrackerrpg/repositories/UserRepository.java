@@ -10,6 +10,7 @@ import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.models.UserProgress;
 import com.example.habittrackerrpg.models.XPProgress;
+import com.example.habittrackerrpg.services.SpecialMissionService;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
@@ -47,9 +48,11 @@ public class UserRepository {
     private final MutableLiveData<String> repositoryMessageLiveData;
     private final MutableLiveData<Equipment> receivedEquipmentLiveData;
     private final FirebaseFirestore db;
+    private final SpecialMissionService specialMissionService;
 
     @Inject
-    public UserRepository(StatisticsRepository statisticsRepository) {
+    public UserRepository(StatisticsRepository statisticsRepository, SpecialMissionService specialMissionService) {
+        this.specialMissionService = specialMissionService;
         auth = FirebaseAuth.getInstance();
         currentUserLiveData = new MutableLiveData<>();
         userProfileLiveData = new MutableLiveData<>();
@@ -171,12 +174,25 @@ public class UserRepository {
             if (task.isSuccessful()) {
                 if (buying) {
                     updateUserCoins(-equipment.getPrice());
+                    
+                    // SPECIAL MISSION LOGIC: Process shop purchase on main thread
+                    processSpecialMissionShopPurchase(uid);
                 }
                 userEquipmentUpdatedLiveData.setValue(true);
             } else {
                 Exception e = task.getException();
                 errorLiveData.setValue("Error fetching equipment data: " + (e != null ? e.getMessage() : "Unknown error"));
             }
+        });
+    }
+
+    // Process special mission shop purchase on main thread
+    private void processSpecialMissionShopPurchase(String userId) {
+        // Use main thread for LiveData operations
+        android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        mainHandler.post(() -> {
+            specialMissionService.processShopPurchase(userId);
+            Log.d("UserRepository", "Special mission shop purchase processed for user: " + userId);
         });
     }
 

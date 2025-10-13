@@ -1,24 +1,40 @@
 package com.example.habittrackerrpg.fragments;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
+import com.example.habittrackerrpg.models.Alliance;
+import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.viewmodels.AllianceViewModel;
+import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+import com.example.habittrackerrpg.viewmodels.SpecialMissionViewModel;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
 @AndroidEntryPoint
 public class SpecialMissionProgressFragment extends Fragment {
+
+    private static final String TAG = "SpecialMissionFragment";
+
+    // ViewModels
+    private SpecialMissionViewModel specialMissionViewModel;
+    private AllianceViewModel allianceViewModel;
+    private AuthViewModel authViewModel;
 
     // UI Components
     private TextView missionTitleText;
@@ -37,6 +53,15 @@ public class SpecialMissionProgressFragment extends Fragment {
     
     // Alliance Progress
     private RecyclerView membersRecyclerView;
+    
+    // Mission Control
+    private Button startMissionButton;
+    private TextView noMissionText;
+    
+    // State
+    private String currentAllianceId;
+    private boolean isUserLeader = false;
+    private boolean isCreatingMission = false;
 
     @Nullable
     @Override
@@ -44,11 +69,37 @@ public class SpecialMissionProgressFragment extends Fragment {
                              @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_special_mission_progress, container, false);
         
+        initializeViewModels();
         initializeViews(view);
         setupRecyclerView();
-        loadMissionData();
+        setupClickListeners();
+        loadUserData();
         
+        // Initialize UI with default values
+        showDefaultProgress();
+
         return view;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        Log.d(TAG, "Fragment resumed, checking mission status");
+        
+        // Reset creating flag and check mission status when returning to screen
+        isCreatingMission = false;
+        
+        User currentUser = authViewModel.getCurrentUser().getValue();
+        if (currentUser != null && currentUser.getAllianceId() != null) {
+            // Re-check if user has active mission as leader
+            checkIfLeaderHasActiveMission(currentUser.getUid());
+        }
+    }
+
+    private void initializeViewModels() {
+        specialMissionViewModel = new ViewModelProvider(requireActivity()).get(SpecialMissionViewModel.class);
+        allianceViewModel = new ViewModelProvider(requireActivity()).get(AllianceViewModel.class);
+        authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
     }
 
     private void initializeViews(View view) {
@@ -66,6 +117,10 @@ public class SpecialMissionProgressFragment extends Fragment {
         totalDamageText = view.findViewById(R.id.totalDamageText);
         
         membersRecyclerView = view.findViewById(R.id.membersRecyclerView);
+        
+        // Mission Control
+        startMissionButton = view.findViewById(R.id.startMissionButton);
+        noMissionText = view.findViewById(R.id.noMissionText);
     }
 
     private void setupRecyclerView() {
@@ -75,29 +130,232 @@ public class SpecialMissionProgressFragment extends Fragment {
         // Adapter će biti dodat kasnije
     }
 
-    private void loadMissionData() {
-        // TODO: Load mission data from Firebase via ViewModel
-        // Za sada hardcoded za testiranje
+    private void setupClickListeners() {
+        startMissionButton.setOnClickListener(v -> {
+            if (currentAllianceId != null && isUserLeader && !isCreatingMission) {
+                Log.d(TAG, "Starting mission for alliance: " + currentAllianceId);
+                isCreatingMission = true;
+                startMissionButton.setEnabled(false);
+                startMissionButton.setText("Creating Mission...");
+                specialMissionViewModel.createMissionForAlliance(currentAllianceId);
+            }
+        });
+    }
+
+    private void loadUserData() {
+        // Get current user and check alliance
+        User currentUser = authViewModel.getCurrentUser().getValue();
+        if (currentUser == null || currentUser.getAllianceId() == null) {
+            Log.d(TAG, "User not in alliance");
+            showNoAllianceMessage();
+            return;
+        }
+
+        currentAllianceId = currentUser.getAllianceId();
+        Log.d(TAG, "User in alliance: " + currentAllianceId);
+
+        // FIRST: Check if user already has an active mission as leader
+        checkIfLeaderHasActiveMission(currentUser.getUid());
+
+        // Load alliance to check if user is leader
+        allianceViewModel.fetchAlliance(currentAllianceId);
+        setupObservers();
+    }
+
+    private void setupObservers() {
+        // Observe alliance data
+        allianceViewModel.getAllianceLiveData().observe(getViewLifecycleOwner(), alliance -> {
+            if (alliance != null) {
+                User currentUser = authViewModel.getCurrentUser().getValue();
+                if (currentUser != null) {
+                    isUserLeader = alliance.getLeaderId().equals(currentUser.getUid());
+                    Log.d(TAG, "User is leader: " + isUserLeader);
+                    
+                    // Load mission for this alliance
+                    specialMissionViewModel.loadMissionForAlliance(currentAllianceId);
+                }
+            }
+        });
+
+        // Observe mission data
+        specialMissionViewModel.getCurrentMission().observe(getViewLifecycleOwner(), mission -> {
+            if (mission != null) {
+                Log.d(TAG, "Active mission found: " + mission.getMissionId());
+                showMissionUI(mission);
+                updateUI(); // Update progress when mission data changes
+            } else {
+                Log.d(TAG, "No active mission found");
+                // Only show "no mission" UI if we're not currently creating a mission
+                if (!isCreatingMission) {
+                    showNoMissionUI();
+                }
+            }
+        });
+
+        // Observe mission creation result
+        specialMissionViewModel.getMissionCreated().observe(getViewLifecycleOwner(), created -> {
+            if (created != null) {
+                if (created) {
+                    Toast.makeText(requireContext(), "Special mission started!", Toast.LENGTH_SHORT).show();
+                    // Reload mission data
+                    specialMissionViewModel.loadMissionForAlliance(currentAllianceId);
+                } else {
+                    // Mission creation failed, re-enable button
+                    resetStartButton();
+                }
+            }
+        });
+
+        // Observe leader mission status
+        specialMissionViewModel.getLeaderHasActiveMission().observe(getViewLifecycleOwner(), hasMission -> {
+            if (hasMission != null) {
+                Log.d(TAG, "Leader has active mission: " + hasMission);
+                if (hasMission) {
+                    // Leader has mission, don't show start button
+                    startMissionButton.setVisibility(View.GONE);
+                    noMissionText.setVisibility(View.VISIBLE);
+                    noMissionText.setText("You already have an active mission running!");
+                }
+            }
+        });
+
+        // Observe mission updates
+        specialMissionViewModel.getMissionUpdated().observe(getViewLifecycleOwner(), updated -> {
+            if (updated != null && updated) {
+                Log.d(TAG, "Mission updated, refreshing UI");
+                updateUI(); // Update progress when mission is updated
+            }
+        });
+
+        // Observe errors
+        specialMissionViewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
+            if (error != null) {
+                Toast.makeText(requireContext(), "Error: " + error, Toast.LENGTH_SHORT).show();
+                // Re-enable button on error
+                resetStartButton();
+            }
+        });
+    }
+
+    private void showMissionUI(com.example.habittrackerrpg.models.SpecialMission mission) {
+        // Hide start button and no mission message
+        startMissionButton.setVisibility(View.GONE);
+        noMissionText.setVisibility(View.GONE);
+        
+        // Show mission data
+        missionTitleText.setText("Special Mission - " + mission.getAllianceName());
+        
+        // Calculate time remaining
+        long timeRemaining = mission.getEndDate() - System.currentTimeMillis();
+        long daysRemaining = timeRemaining / (1000 * 60 * 60 * 24);
+        missionTimerText.setText("Time Remaining: " + daysRemaining + " days");
+        
+        // Boss HP
+        bossHpBar.setMax(mission.getTotalBossHp());
+        bossHpBar.setProgress(mission.getCurrentBossHp());
+        bossHpText.setText(mission.getCurrentBossHp() + " / " + mission.getTotalBossHp() + " HP");
+        
+        // Update progress with real data
         updateUI();
     }
 
-    private void updateUI() {
-        // TODO: Update UI with real data from ViewModel
+    private void showNoMissionUI() {
+        if (isUserLeader && !isCreatingMission) {
+            // Show start button for leader only if not creating mission
+            startMissionButton.setVisibility(View.VISIBLE);
+            noMissionText.setVisibility(View.GONE);
+        } else {
+            // Show no mission message for members or when creating mission
+            startMissionButton.setVisibility(View.GONE);
+            noMissionText.setVisibility(View.VISIBLE);
+            if (isCreatingMission) {
+                noMissionText.setText("Creating mission...");
+            } else {
+                noMissionText.setText("No active mission for your alliance");
+            }
+        }
+
+        // Show default UI
         missionTitleText.setText("Special Mission");
-        missionTimerText.setText("Time Remaining: 13 days");
+        missionTimerText.setText("No active mission");
+        bossHpBar.setProgress(0);
+        bossHpText.setText("0 / 0 HP");
         
-        // Boss HP
-        bossHpBar.setMax(300);
-        bossHpBar.setProgress(225);
-        bossHpText.setText("225 / 300 HP");
+        // IMPORTANT: Show default progress when no mission
+        showDefaultProgress();
+    }
+
+    private void showNoAllianceMessage() {
+        startMissionButton.setVisibility(View.GONE);
+        noMissionText.setVisibility(View.VISIBLE);
+        noMissionText.setText("You are not in an alliance");
+
+        missionTitleText.setText("Special Mission");
+        missionTimerText.setText("Join an alliance first");
+        bossHpBar.setProgress(0);
+        bossHpText.setText("0 / 0 HP");
         
-        // Your Progress
-        shopPurchasesText.setText("Shop Purchases: 3/5");
-        bossAttacksText.setText("Boss Attacks: 7/10");
-        easyTasksText.setText("Easy Tasks: 5/10");
-        hardTasksText.setText("Hard Tasks: 2/6");
-        messageDaysText.setText("Message Days: 8");
-        noUnfinishedText.setText("No Unfinished Tasks: ✓");
-        totalDamageText.setText("Total Damage: 45 HP");
+        // Show default progress when no alliance
+        showDefaultProgress();
+    }
+
+    private void checkIfLeaderHasActiveMission(String leaderId) {
+        Log.d(TAG, "Checking if leader has active mission: " + leaderId);
+        specialMissionViewModel.checkLeaderHasActiveMission(leaderId);
+    }
+
+    private void resetStartButton() {
+        isCreatingMission = false;
+        startMissionButton.setEnabled(true);
+        startMissionButton.setText("Start Special Mission");
+    }
+
+    private void updateUI() {
+        // Get current user's progress from mission
+        User currentUser = authViewModel.getCurrentUser().getValue();
+        if (currentUser != null) {
+            com.example.habittrackerrpg.models.SpecialMission mission = specialMissionViewModel.getCurrentMission().getValue();
+            if (mission != null) {
+                com.example.habittrackerrpg.models.MemberProgress userProgress = mission.getMemberProgressById(currentUser.getUid());
+                if (userProgress != null) {
+                    // Update UI with real progress data
+                    shopPurchasesText.setText("Shop Purchases: " + userProgress.getShopPurchases() + "/5");
+                    bossAttacksText.setText("Boss Attacks: " + userProgress.getSuccessfulBossAttacks() + "/10");
+                    easyTasksText.setText("Easy Tasks: " + userProgress.getEasyTasksCompleted() + "/10");
+                    hardTasksText.setText("Hard Tasks: " + userProgress.getHardTasksCompleted() + "/6");
+                    messageDaysText.setText("Message Days: " + userProgress.getMessageDaysCount());
+                    
+                    if (userProgress.isNoUnfinishedTasksBonus()) {
+                        noUnfinishedText.setText("No Unfinished Tasks: ✓");
+                        noUnfinishedText.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
+                    } else {
+                        noUnfinishedText.setText("No Unfinished Tasks: ✗");
+                        noUnfinishedText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
+                    }
+                    
+                    totalDamageText.setText("Total Damage: " + userProgress.getTotalDamageDealt() + " HP");
+                } else {
+                    // No progress found - show zeros
+                    showDefaultProgress();
+                }
+            } else {
+                // No mission - show default
+                showDefaultProgress();
+            }
+        } else {
+            // No user - show default
+            showDefaultProgress();
+        }
+    }
+
+    private void showDefaultProgress() {
+        shopPurchasesText.setText("Shop Purchases: 0/5");
+        bossAttacksText.setText("Boss Attacks: 0/10");
+        easyTasksText.setText("Easy Tasks: 0/10");
+        hardTasksText.setText("Hard Tasks: 0/6");
+        messageDaysText.setText("Message Days: 0");
+        noUnfinishedText.setText("No Unfinished Tasks: ✗");
+        noUnfinishedText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
+        totalDamageText.setText("Total Damage: 0 HP");
     }
 }

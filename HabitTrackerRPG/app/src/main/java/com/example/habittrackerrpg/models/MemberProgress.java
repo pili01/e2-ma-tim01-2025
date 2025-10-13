@@ -1,7 +1,7 @@
 package com.example.habittrackerrpg.models;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MemberProgress {
     private String userId;
@@ -12,18 +12,18 @@ public class MemberProgress {
     private int easyTasksCompleted = 0;     // max 10, 1 HP (lak i normalan = 2 puta)
     private int hardTasksCompleted = 0;     // max 6, 4 HP po zadatku
     private boolean noUnfinishedTasksBonus = false; // 10 HP (jednokratno)
-    private Set<String> messageDays = new HashSet<>(); // 4 HP po danu
+    private List<String> messageDays = new ArrayList<>(); // 4 HP po danu
     
     // Ukupan damage koji je korisnik naneo
     private int totalDamageDealt = 0;
 
     public MemberProgress() {
-        this.messageDays = new HashSet<>();
+        this.messageDays = new ArrayList<>();
     }
 
     public MemberProgress(String userId) {
         this.userId = userId;
-        this.messageDays = new HashSet<>();
+        this.messageDays = new ArrayList<>();
     }
 
     // Getters and Setters
@@ -75,11 +75,11 @@ public class MemberProgress {
         this.noUnfinishedTasksBonus = noUnfinishedTasksBonus; 
     }
 
-    public Set<String> getMessageDays() { 
+    public List<String> getMessageDays() { 
         return messageDays; 
     }
     
-    public void setMessageDays(Set<String> messageDays) { 
+    public void setMessageDays(List<String> messageDays) { 
         this.messageDays = messageDays; 
     }
 
@@ -173,5 +173,27 @@ public class MemberProgress {
 
     public int getMessageDaysCount() {
         return messageDays != null ? messageDays.size() : 0;
+    }
+
+    // NEW: Add task completion with separate difficulty and priority handling
+    public void addTaskCompletion(int difficulty, int priority) {
+        // Update easy tasks counter based on difficulty (1-2) or priority (1-2)
+        if (difficulty <= 2 || priority <= 2) {
+            if (easyTasksCompleted < 10) {
+                easyTasksCompleted++;
+            }
+        }
+        
+        // Update hard tasks counter based on difficulty (3-4) or priority (3-4)
+        if (difficulty >= 3 || priority >= 3) {
+            if (hardTasksCompleted < 6) {
+                hardTasksCompleted++;
+            }
+        }
+    }
+
+    // NEW: Add total damage (called separately from addTaskCompletion)
+    public void addTotalDamage(int damage) {
+        totalDamageDealt += damage;
     }
 }

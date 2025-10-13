@@ -12,6 +12,7 @@ import com.example.habittrackerrpg.models.Boss;
 import com.example.habittrackerrpg.repositories.BossRepository;
 import com.example.habittrackerrpg.repositories.UserRepository;
 import com.example.habittrackerrpg.services.BossService;
+import com.example.habittrackerrpg.services.SpecialMissionService;
 
 import java.util.List;
 
@@ -23,6 +24,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel;
 public class BossViewModel extends AndroidViewModel {
     private BossService bossService;
     private UserRepository userRepository;
+    private SpecialMissionService specialMissionService;
     private MutableLiveData<Boss> currentBoss = new MutableLiveData<>();
     private MutableLiveData<Integer> defeatedBossesCount = new MutableLiveData<>();
     private MutableLiveData<Boolean> isLoading = new MutableLiveData<>();
@@ -35,10 +37,11 @@ public class BossViewModel extends AndroidViewModel {
     private double taskSuccessRate = 0.0;
 
     @Inject
-    public BossViewModel(@NonNull Application application, BossService bossService, UserRepository userRepo) {
+    public BossViewModel(@NonNull Application application, BossService bossService, UserRepository userRepo, SpecialMissionService specialMissionService) {
         super(application);
         this.bossService = bossService;
         this.userRepository = userRepo;
+        this.specialMissionService = specialMissionService;
     }
 
     public LiveData<Boss> getCurrentBoss() {
@@ -158,6 +161,9 @@ public class BossViewModel extends AndroidViewModel {
                         public void onSuccess(Void result) {
                             currentBoss.postValue(updatedBoss);
                             attackResult.postValue(true); // Successful attack
+                            
+                            // SPECIAL MISSION LOGIC: Process boss attack on main thread
+                            processSpecialMissionBossAttack(userId);
                         }
 
                         @Override
@@ -275,6 +281,16 @@ public class BossViewModel extends AndroidViewModel {
             public void onError(Exception e) {
                 errorMessage.postValue("Failed to load defeated bosses count: " + e.getMessage());
             }
+        });
+    }
+
+    // Process special mission boss attack on main thread
+    private void processSpecialMissionBossAttack(String userId) {
+        // Use main thread for LiveData operations
+        android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        mainHandler.post(() -> {
+            specialMissionService.processBossAttack(userId);
+            Log.d("BossViewModel", "Special mission boss attack processed for user: " + userId);
         });
     }
 }

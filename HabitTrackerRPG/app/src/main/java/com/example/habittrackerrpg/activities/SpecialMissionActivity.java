@@ -4,6 +4,7 @@ import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import com.example.habittrackerrpg.R;
+import com.example.habittrackerrpg.fragments.AllianceFragment;
 import com.example.habittrackerrpg.fragments.SpecialMissionProgressFragment;
 import com.google.android.material.tabs.TabLayout;
 import dagger.hilt.android.AndroidEntryPoint;
@@ -36,8 +37,7 @@ public class SpecialMissionActivity extends AppCompatActivity {
                 
                 switch (tab.getPosition()) {
                     case 0: // Alliance (7.1)
-                        // TODO: Load AllianceFragment when 7.1 is implemented
-                        // fragment = new AllianceFragment();
+                         fragment = new AllianceFragment();
                         break;
                     case 1: // Chat (7.2)
                         // TODO: Load AllianceChatFragment when 7.2 is implemented

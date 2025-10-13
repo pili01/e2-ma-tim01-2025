@@ -18,6 +18,7 @@ public class User {
     private String currentMissionId;        // ID aktivne specijalne misije
     private int specialMissionBadges = 0;   // Broj uspešno završenih misija
     private List<String> friends;          // Lista UID prijatelja
+    private String allianceId;          // ID alijanse kojoj korisnik pripada
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
@@ -153,5 +154,13 @@ public class User {
 
     public void setFriends(List<String> friends) {
         this.friends = friends;
+    }
+
+    public String getAllianceId() {
+        return allianceId;
+    }
+
+    public void setAllianceId(String allianceId) {
+        this.allianceId = allianceId;
     }
 }

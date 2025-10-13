@@ -689,7 +689,7 @@ public class UserRepository {
         return errorUpdateLiveData;
     }
 
-    public LiveData<Boolean> getUpdateUserLiveData() {
+    public MutableLiveData<Boolean> getUpdateUserLiveData() {
         return updateUserLiveData;
     }
 

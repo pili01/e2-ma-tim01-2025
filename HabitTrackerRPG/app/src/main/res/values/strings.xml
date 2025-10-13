@@ -76,4 +76,15 @@
     <string name="mark_as_read">Pročitano</string>
     <string name="notifications">Obavještenja</string>
     <string name="nema_obavje_tenja">Nema obavještenja.</string>
+    <string name="alliance">Savez</string>
+    <string name="chat">Poruke</string>
+    <string name="mission">Misije</string>
+    <string name="kreiraj_savez">Kreiraj savez</string>
+    <string name="va_savez">Vaš savez</string>
+    <string name="pretra_i_korisnike">Pretraži korisnike</string>
+    <string name="pretra_i">Pretraži</string>
+    <string name="lanovi_saveza">Članovi saveza:</string>
+    <string name="ukini_savez">Ukini savez</string>
+    <string name="napusti_savez">Napusti savez</string>
+    <string name="pozovi_korisnike">Pozovi korisnike u savez</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel;
 import com.example.habittrackerrpg.fragments.LoginFragment;
 import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.repositories.AllianceRepository;
 import com.example.habittrackerrpg.repositories.UserRepository;
 import com.google.firebase.auth.FirebaseAuth;
 
@@ -33,7 +34,7 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<String> errorLiveData;
     private final LiveData<String> errorUpdateLiveData;
     private final LiveData<User> currentUser;
-    private final LiveData<Boolean> updateUserLiveData;
+    private final MutableLiveData<Boolean> updateUserLiveData;
     private final UserRepository userRepository;
     private final LiveData<Boolean> userLevelUpdatedLiveData;
     private final LiveData<List<Equipment>> userEquipmentLiveData;
@@ -43,7 +44,7 @@ public class AuthViewModel extends ViewModel {
     private final LiveData<User> userProfileLiveData;
 
     @Inject
-    public AuthViewModel(UserRepository userRepository) {
+    public AuthViewModel(UserRepository userRepository, AllianceRepository allianceRepository) {
         FirebaseAuth auth = FirebaseAuth.getInstance();
         isLoggedIn.setValue(auth.getCurrentUser() != null);
         this.userRepository = userRepository;
@@ -60,6 +61,9 @@ public class AuthViewModel extends ViewModel {
         repositoryMessageLiveData = userRepository.getRepositoryMessageLiveData();
         receivedEquipmentLiveData = userRepository.getReceivedEquipmentLiveData();
         userProfileLiveData = userRepository.getUserProfileLiveData();
+
+        LiveData<Boolean> updateUserLiveDataFromAllianceRepository = allianceRepository.getUpdateUserLiveData();
+        updateUserLiveDataFromAllianceRepository.observeForever(updateUserLiveData::setValue);
     }
 
     public void fetchUserById(String uid) {
@@ -195,7 +199,7 @@ public class AuthViewModel extends ViewModel {
         return errorUpdateLiveData;
     }
 
-    public LiveData<Boolean> getUpdateUserLiveData() {
+    public MutableLiveData<Boolean> getUpdateUserLiveData() {
         return updateUserLiveData;
     }
 

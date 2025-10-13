@@ -1,5 +1,6 @@
 package com.example.habittrackerrpg.adapters;
 
+import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,15 +20,27 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
 
     private List<User> friends = new ArrayList<>();
     private final OnFriendClickListener listener;
+    private InviteListener inviteListener;
+    private final String allianceId; // ID saveza, koristi se za pozivanje
 
     public interface OnFriendClickListener {
         void onFriendClick(User user);
     }
 
-    public FriendsAdapter(OnFriendClickListener listener) {
-        this.listener = listener;
+    public interface InviteListener {
+        void onInvite(User user);
     }
 
+    public FriendsAdapter(String allianceId, OnFriendClickListener listener) {
+        this.listener = listener;
+        this.allianceId = allianceId;
+    }
+
+    public void setInviteListener(InviteListener listener) {
+        this.inviteListener = listener;
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
     public void submitList(List<User> friends) {
         this.friends = friends;
         notifyDataSetChanged();
@@ -50,6 +63,15 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
                         user.getAvatar(), "drawable", holder.avatar.getContext().getPackageName()
                 )
         );
+        // Prikaz dugmeta za poziv u savez
+        if (holder.inviteButton != null) {
+            if (inviteListener != null && (user.getAllianceId() == null || !user.getAllianceId().equals(allianceId))) {
+                holder.inviteButton.setVisibility(View.VISIBLE);
+                holder.inviteButton.setOnClickListener(v -> inviteListener.onInvite(user));
+            } else {
+                holder.inviteButton.setVisibility(View.GONE);
+            }
+        }
     }
 
     @Override
@@ -57,14 +79,16 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
         return friends != null ? friends.size() : 0;
     }
 
-    static class FriendViewHolder extends RecyclerView.ViewHolder {
-        TextView username;
+    public static class FriendViewHolder extends RecyclerView.ViewHolder {
         ImageView avatar;
+        TextView username;
+        View inviteButton;
 
-        FriendViewHolder(View itemView) {
+        public FriendViewHolder(@NonNull View itemView) {
             super(itemView);
-            username = itemView.findViewById(R.id.friend_username);
             avatar = itemView.findViewById(R.id.friend_avatar);
+            username = itemView.findViewById(R.id.friend_username);
+            inviteButton = itemView.findViewById(R.id.invite_button);
         }
     }
 }

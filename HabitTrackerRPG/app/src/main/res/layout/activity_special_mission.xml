@@ -4,34 +4,35 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#1a1a2e">
+    android:fitsSystemWindows="true"
+    android:background="@color/background_color">
 
     <!-- TabLayout for 7.1, 7.2, 7.3 -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#2a2a3e"
-        app:tabTextColor="@android:color/white"
-        app:tabSelectedTextColor="#4CAF50">
+        android:background="@color/primary_color"
+        app:tabTextColor="@color/text_primary"
+        app:tabSelectedTextColor="@color/background_color">
         
         <com.google.android.material.tabs.TabItem
             android:id="@+id/tabAlliance"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Alliance" />
+            android:text="@string/alliance" />
         
         <com.google.android.material.tabs.TabItem
             android:id="@+id/tabChat"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Chat" />
+            android:text="@string/chat" />
         
         <com.google.android.material.tabs.TabItem
             android:id="@+id/tabMission"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Mission" />
+            android:text="@string/mission" />
     </com.google.android.material.tabs.TabLayout>
     
     <!-- Fragment Container -->

@@ -35,7 +35,7 @@ public class SpecialMission {
         this.totalBossHp = 100 * memberIds.size();
         this.currentBossHp = this.totalBossHp;
         this.startDate = System.currentTimeMillis();
-        this.endDate = this.startDate + (14 * 24 * 60 * 60 * 1000L); // 2 nedelje
+        this.endDate = this.startDate + (3 * 60 * 1000L); // 3 minuta za testiranje
         this.isActive = true;
         this.isCompleted = false;
         this.isSuccessful = false;

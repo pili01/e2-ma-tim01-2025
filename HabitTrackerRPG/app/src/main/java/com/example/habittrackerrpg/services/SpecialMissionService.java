@@ -6,6 +6,7 @@ import com.example.habittrackerrpg.models.MemberProgress;
 import com.example.habittrackerrpg.models.SpecialMission;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.repositories.SpecialMissionRepository;
+import com.example.habittrackerrpg.repositories.TaskRepository;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -235,6 +236,42 @@ public class SpecialMissionService {
             boolean isSuccessful = mission.getCurrentBossHp() <= 0;
             repository.completeMission(mission.getMissionId(), isSuccessful);
             Log.d(TAG, "Mission expired. Success: " + isSuccessful);
+        }
+    }
+
+    // Process expired mission if needed (e.g., if mission ended and no unfinished tasks)
+    public void processExpiredMissionIfNeeded(SpecialMission mission, com.example.habittrackerrpg.repositories.TaskRepository taskRepository) {
+        try {
+            if (mission == null) return;
+            if (!mission.isActive()) return;
+            long now = System.currentTimeMillis();
+            if (now < mission.getEndDate()) return; // not expired yet
+            if (mission.isCompleted()) return; // already completed
+
+            String missionId = mission.getMissionId();
+            for (String memberId : mission.getMemberIds()) {
+                MemberProgress progress = mission.getMemberProgressById(memberId);
+                if (progress == null) continue;
+                if (progress.isNoUnfinishedTasksBonus()) continue; // already applied
+
+                int notCompleted = taskRepository.getNotCompletedTaskCountByUserSync(memberId);
+                if (notCompleted == 0) {
+                    int damage = progress.addNoUnfinishedTasksBonus(); // sets flag + 10 HP
+                    if (damage > 0) {
+                        repository.updateMemberProgress(missionId, memberId, progress);
+                        repository.dealDamageToBoss(missionId, damage);
+                        Log.d(TAG, "Applied no-unfinished-tasks bonus to member " + memberId + ", damage=" + damage);
+                    }
+                }
+            }
+
+            boolean isSuccessful = mission.getCurrentBossHp() <= 0;
+            repository.completeMission(missionId, isSuccessful);
+            
+            // IMPORTANT: After completing mission, reload it so UI can see the completed state
+            repository.getMissionById(missionId);
+        } catch (Exception e) {
+            Log.e(TAG, "Error processing expired mission", e);
         }
     }
 

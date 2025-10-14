@@ -212,4 +212,7 @@ public interface TaskDao {
 
     @Query("SELECT COUNT(*) FROM tasks WHERE userId = :userId AND completedAtUserLevel = :level AND createdAtUserLevel < :level AND status = 'COMPLETED' AND quotaExceeded = 0")
     int getCompletedInLevelFromPreviousLevels(String userId, int level);
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE userId = :userId AND status != 'COMPLETED'")
+    int getNotCompletedTaskCountByUser(String userId);
 }

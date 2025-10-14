@@ -438,6 +438,10 @@ public class TaskRepository {
         return result;
     }
 
+    public int getNotCompletedTaskCountByUserSync(String userId) {
+        return taskDao.getNotCompletedTaskCountByUser(userId);
+    }
+
 
     public void deleteCancelledTasks() {
         executor.execute(() -> taskDao.deleteCancelledTasks());

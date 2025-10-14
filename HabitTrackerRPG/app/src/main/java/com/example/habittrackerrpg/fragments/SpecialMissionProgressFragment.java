@@ -9,6 +9,7 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.app.AlertDialog;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -62,6 +63,7 @@ public class SpecialMissionProgressFragment extends Fragment {
     private String currentAllianceId;
     private boolean isUserLeader = false;
     private boolean isCreatingMission = false;
+    private String lastCompletedMissionIdShown = null;
 
     @Nullable
     @Override
@@ -93,6 +95,10 @@ public class SpecialMissionProgressFragment extends Fragment {
         if (currentUser != null && currentUser.getAllianceId() != null) {
             // Re-check if user has active mission as leader
             checkIfLeaderHasActiveMission(currentUser.getUid());
+
+            // Check and process mission expiration (–10 HP bonus per member without unfinished tasks)
+            String allianceId = currentUser.getAllianceId();
+            specialMissionViewModel.checkAndProcessMissionExpirationForAlliance(allianceId);
         }
     }
 
@@ -180,12 +186,40 @@ public class SpecialMissionProgressFragment extends Fragment {
         // Observe mission data
         specialMissionViewModel.getCurrentMission().observe(getViewLifecycleOwner(), mission -> {
             if (mission != null) {
-                Log.d(TAG, "Active mission found: " + mission.getMissionId());
-                showMissionUI(mission);
-                updateUI(); // Update progress when mission data changes
+                Log.d(TAG, "Mission found: " + mission.getMissionId() + ", active: " + mission.isActive() + ", completed: " + mission.isCompleted());
+                
+                // FIRST: Check if mission is expired and process it
+                if (mission.isActive() && !mission.isCompleted()) {
+                    long now = System.currentTimeMillis();
+                    long endDate = mission.getEndDate();
+                    long remainingTime = endDate - now;
+                    
+                    Log.d(TAG, "Mission time check - Now: " + now + ", EndDate: " + endDate + ", Remaining: " + remainingTime + "ms");
+                    Log.d(TAG, "Mission time check - Now: " + new java.util.Date(now) + ", EndDate: " + new java.util.Date(endDate));
+                    
+                    if (now >= endDate) {
+                        Log.d(TAG, "Mission expired, processing...");
+                        specialMissionViewModel.checkAndProcessMissionExpirationForAlliance(currentAllianceId);
+                        return; // Don't show UI yet, wait for completion
+                    } else {
+                        Log.d(TAG, "Mission not expired yet, remaining: " + (remainingTime / (1000 * 60 * 60)) + " hours");
+                    }
+                }
+                
+                if (!mission.isActive() && mission.isCompleted()) {
+                    // Mission just completed – show summary dialog once per mission
+                    if (lastCompletedMissionIdShown == null || !lastCompletedMissionIdShown.equals(mission.getMissionId())) {
+                        showCompletedMissionDialog(mission);
+                        lastCompletedMissionIdShown = mission.getMissionId();
+                    }
+                    // Show completed mission UI (not reset to zeros)
+                    showCompletedMissionUI(mission);
+                } else {
+                    showMissionUI(mission);
+                    updateUI();
+                }
             } else {
                 Log.d(TAG, "No active mission found");
-                // Only show "no mission" UI if we're not currently creating a mission
                 if (!isCreatingMission) {
                     showNoMissionUI();
                 }
@@ -280,9 +314,27 @@ public class SpecialMissionProgressFragment extends Fragment {
         missionTimerText.setText("No active mission");
         bossHpBar.setProgress(0);
         bossHpText.setText("0 / 0 HP");
-        
+
         // IMPORTANT: Show default progress when no mission
         showDefaultProgress();
+    }
+
+    private void showCompletedMissionUI(com.example.habittrackerrpg.models.SpecialMission mission) {
+        // Hide start button and no mission message
+        startMissionButton.setVisibility(View.GONE);
+        noMissionText.setVisibility(View.GONE);
+
+        // Show completed mission data
+        missionTitleText.setText("Special Mission - " + mission.getAllianceName() + " (COMPLETED)");
+        missionTimerText.setText("Mission completed - " + (mission.isSuccessful() ? "SUCCESS" : "FAILED"));
+
+        // Boss HP (final state)
+        bossHpBar.setMax(mission.getTotalBossHp());
+        bossHpBar.setProgress(mission.getCurrentBossHp());
+        bossHpText.setText(mission.getCurrentBossHp() + " / " + mission.getTotalBossHp() + " HP");
+
+        // Update progress with real data from completed mission
+        updateUI();
     }
 
     private void showNoAllianceMessage() {
@@ -357,5 +409,34 @@ public class SpecialMissionProgressFragment extends Fragment {
         noUnfinishedText.setText("No Unfinished Tasks: ✗");
         noUnfinishedText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
         totalDamageText.setText("Total Damage: 0 HP");
+    }
+
+    private void showCompletedMissionDialog(com.example.habittrackerrpg.models.SpecialMission mission) {
+        StringBuilder message = new StringBuilder();
+        message.append("Uspeh: ").append(mission.getCurrentBossHp() <= 0 ? "DA" : "NE").append("\n");
+        message.append("Boss HP: ").append(mission.getCurrentBossHp()).append(" / ").append(mission.getTotalBossHp()).append("\n\n");
+        message.append("Napredak članova:\n");
+
+        if (mission.getMemberProgress() != null) {
+            for (java.util.Map.Entry<String, com.example.habittrackerrpg.models.MemberProgress> entry : mission.getMemberProgress().entrySet()) {
+                String memberId = entry.getKey();
+                com.example.habittrackerrpg.models.MemberProgress p = entry.getValue();
+                message.append("- ").append(memberId).append("\n")
+                        .append("  • Shop kupovine: ").append(p.getShopPurchases()).append("/5\n")
+                        .append("  • Udarci na regularnog bossa: ").append(p.getSuccessfulBossAttacks()).append("/10\n")
+                        .append("  • Easy zadaci: ").append(p.getEasyTasksCompleted()).append("/10\n")
+                        .append("  • Hard zadaci: ").append(p.getHardTasksCompleted()).append("/6\n")
+                        .append("  • Dani poruka: ").append(p.getMessageDaysCount()).append("\n")
+                        .append("  • Bez nedovršenih zadataka: ").append(p.isNoUnfinishedTasksBonus() ? "DA" : "NE").append("\n")
+                        .append("  • Ukupna šteta: ").append(p.getTotalDamageDealt()).append(" HP\n\n");
+            }
+        }
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Specijalna misija je završena")
+                .setMessage(message.toString())
+                .setCancelable(false)
+                .setPositiveButton("U redu", (d, w) -> d.dismiss())
+                .show();
     }
 }

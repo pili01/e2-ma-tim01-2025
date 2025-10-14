@@ -12,6 +12,7 @@ import com.example.habittrackerrpg.models.SpecialMission;
 import com.example.habittrackerrpg.models.Task;
 import com.example.habittrackerrpg.repositories.SpecialMissionRepository;
 import com.example.habittrackerrpg.services.SpecialMissionService;
+import com.example.habittrackerrpg.repositories.TaskRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,7 @@ public class SpecialMissionViewModel extends AndroidViewModel {
     
     private final SpecialMissionService service;
     private final SpecialMissionRepository repository;
+    private final TaskRepository taskRepository;
     
     private final LiveData<SpecialMission> currentMission;
     private final LiveData<String> errorMessage;
@@ -40,10 +42,12 @@ public class SpecialMissionViewModel extends AndroidViewModel {
     @Inject
     public SpecialMissionViewModel(@NonNull Application application, 
                                     SpecialMissionService service,
-                                    SpecialMissionRepository repository) {
+                                    SpecialMissionRepository repository,
+                                    TaskRepository taskRepository) {
         super(application);
         this.service = service;
         this.repository = repository;
+        this.taskRepository = taskRepository;
         
         this.currentMission = repository.getCurrentMissionLiveData();
         this.errorMessage = repository.getErrorLiveData();
@@ -135,6 +139,20 @@ public class SpecialMissionViewModel extends AndroidViewModel {
         if (mission != null) {
             service.checkMissionExpiration(mission);
         }
+    }
+
+    public void checkAndProcessMissionExpirationForAlliance(String allianceId) {
+        repository.getActiveMissionForAlliance(allianceId);
+        androidx.lifecycle.Observer<com.example.habittrackerrpg.models.SpecialMission> observer = new androidx.lifecycle.Observer<com.example.habittrackerrpg.models.SpecialMission>() {
+            @Override
+            public void onChanged(com.example.habittrackerrpg.models.SpecialMission mission) {
+                if (mission != null) {
+                    service.processExpiredMissionIfNeeded(mission, taskRepository);
+                }
+                repository.getCurrentMissionLiveData().removeObserver(this);
+            }
+        };
+        repository.getCurrentMissionLiveData().observeForever(observer);
     }
 
     // LiveData getters

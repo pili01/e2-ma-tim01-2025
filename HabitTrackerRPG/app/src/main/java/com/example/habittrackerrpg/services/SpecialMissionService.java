@@ -2,14 +2,20 @@ package com.example.habittrackerrpg.services;
 
 import android.util.Log;
 
+import com.example.habittrackerrpg.enums.EquipmentType;
+import com.example.habittrackerrpg.models.Boss;
+import com.example.habittrackerrpg.models.Equipment;
 import com.example.habittrackerrpg.models.MemberProgress;
 import com.example.habittrackerrpg.models.SpecialMission;
 import com.example.habittrackerrpg.models.Task;
+import com.example.habittrackerrpg.repositories.BossRepository;
 import com.example.habittrackerrpg.repositories.SpecialMissionRepository;
 import com.example.habittrackerrpg.repositories.TaskRepository;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 import javax.inject.Inject;
@@ -19,10 +25,12 @@ import javax.inject.Singleton;
 public class SpecialMissionService {
     private static final String TAG = "SpecialMissionService";
     private final SpecialMissionRepository repository;
+    private final BossRepository bossRepository;
 
     @Inject
-    public SpecialMissionService(SpecialMissionRepository repository) {
+    public SpecialMissionService(SpecialMissionRepository repository, BossRepository bossRepository) {
         this.repository = repository;
+        this.bossRepository = bossRepository;
     }
 
     // Process shop purchase - OVERLOADED for automatic mission finding
@@ -260,13 +268,20 @@ public class SpecialMissionService {
                     if (damage > 0) {
                         repository.updateMemberProgress(missionId, memberId, progress);
                         repository.dealDamageToBoss(missionId, damage);
-                        Log.d(TAG, "Applied no-unfinished-tasks bonus to member " + memberId + ", damage=" + damage);
+                        // IMPORTANT: Update local mission object after dealing damage
+                        mission.setCurrentBossHp(mission.getCurrentBossHp() - damage);
+                        Log.d(TAG, "Applied no-unfinished-tasks bonus to member " + memberId + ", damage=" + damage + ", new boss HP=" + mission.getCurrentBossHp());
                     }
                 }
             }
 
             boolean isSuccessful = mission.getCurrentBossHp() <= 0;
             repository.completeMission(missionId, isSuccessful);
+            
+            // Distribute rewards if mission was successful
+            if (isSuccessful) {
+                distributeRewardsForSuccessfulMission(missionId, mission.getMemberIds());
+            }
             
             // IMPORTANT: After completing mission, reload it so UI can see the completed state
             repository.getMissionById(missionId);
@@ -301,5 +316,210 @@ public class SpecialMissionService {
     private String getCurrentDayKey() {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         return sdf.format(new Date());
+    }
+
+    // ==================== SPECIAL MISSION REWARDS ====================
+
+    // Distribute rewards for successful special mission
+    private void distributeRewardsForSuccessfulMission(String missionId, List<String> memberIds) {
+        Log.d(TAG, "Distributing rewards for successful mission: " + missionId);
+        
+        for (String memberId : memberIds) {
+            try {
+                // 1. Award badge (increment special mission badges count)
+                awardSpecialMissionBadge(memberId);
+                
+                // 2. Award potion equipment
+                awardPotionEquipment(memberId);
+                
+                // 3. Award clothing equipment
+                awardClothingEquipment(memberId);
+                
+                // 4. Award coins (50% of next boss reward)
+                awardCoinsReward(memberId);
+                
+                Log.d(TAG, "Successfully distributed rewards to member: " + memberId);
+            } catch (Exception e) {
+                Log.e(TAG, "Error distributing rewards to member " + memberId, e);
+            }
+        }
+    }
+
+    // Award special mission badge
+    private void awardSpecialMissionBadge(String userId) {
+        Log.d(TAG, "Awarding badge to user: " + userId);
+        
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("users").document(userId).get()
+            .addOnSuccessListener(documentSnapshot -> {
+                if (documentSnapshot.exists()) {
+                    com.example.habittrackerrpg.models.User user = documentSnapshot.toObject(com.example.habittrackerrpg.models.User.class);
+                    if (user != null) {
+                        int currentBadges = user.getSpecialMissionBadges();
+                        
+                        // Update only the badge field using update() to avoid overwriting other data
+                        db.collection("users").document(userId).update("specialMissionBadges", currentBadges + 1)
+                            .addOnSuccessListener(aVoid -> {
+                                Log.d(TAG, "Awarded badge to user " + userId + ", total badges: " + (currentBadges + 1));
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Error awarding badge to user " + userId, e);
+                            });
+                    }
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error getting user for badge award " + userId, e);
+            });
+    }
+
+    // Award potion equipment
+    private void awardPotionEquipment(String userId) {
+        Log.d(TAG, "Awarding potion to user: " + userId);
+        
+        // Create a potion equipment
+        Equipment potion = new Equipment();
+        potion.setName("Specijalni Napitak");
+        potion.setType(EquipmentType.POTION);
+        potion.setEffect("Nagrada za uspešnu specijalnu misiju");
+        potion.setImageUrl("potion3"); // Use existing potion image
+        potion.setDuration(-1); // Permanent
+        potion.setQuantity(1);
+        potion.setActivatedQuantity(0);
+        potion.setQuantityOfHalfUsed(0);
+        potion.setPrice(0); // Free reward
+        potion.setPriceCountingPercentage(100);
+
+        // Check if user already has this equipment and increase quantity if they do
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("users").document(userId).collection("equipment").document(potion.getImageUrl()).get()
+            .addOnSuccessListener(documentSnapshot -> {
+                if (documentSnapshot.exists()) {
+                    // User already has this equipment, increase quantity
+                    Equipment existingPotion = documentSnapshot.toObject(Equipment.class);
+                    if (existingPotion != null) {
+                        existingPotion.setQuantity(existingPotion.getQuantity() + 1);
+                        db.collection("users").document(userId).collection("equipment").document(potion.getImageUrl()).set(existingPotion)
+                            .addOnSuccessListener(aVoid -> {
+                                Log.d(TAG, "Increased potion quantity for user " + userId + ", new quantity: " + existingPotion.getQuantity());
+                            });
+                    }
+                } else {
+                    // User doesn't have this equipment, add new one
+                    db.collection("users").document(userId).collection("equipment").document(potion.getImageUrl()).set(potion)
+                        .addOnSuccessListener(aVoid -> {
+                            Log.d(TAG, "Awarded new potion to user " + userId);
+                        });
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error checking existing potion for user " + userId, e);
+            });
+    }
+
+    // Award clothing equipment
+    private void awardClothingEquipment(String userId) {
+        Log.d(TAG, "Awarding clothing to user: " + userId);
+        
+        // Create a clothing equipment
+        Equipment clothing = new Equipment();
+        clothing.setName("Specijalna Odeća");
+        clothing.setType(EquipmentType.CLOTHING);
+        clothing.setEffect("Nagrada za uspešnu specijalnu misiju");
+        clothing.setImageUrl("boots"); // Use existing clothing image
+        clothing.setDuration(-1); // Permanent
+        clothing.setQuantity(1);
+        clothing.setActivatedQuantity(0);
+        clothing.setQuantityOfHalfUsed(0);
+        clothing.setPrice(0); // Free reward
+        clothing.setPriceCountingPercentage(100);
+
+        // Check if user already has this equipment and increase quantity if they do
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("users").document(userId).collection("equipment").document(clothing.getImageUrl()).get()
+            .addOnSuccessListener(documentSnapshot -> {
+                if (documentSnapshot.exists()) {
+                    // User already has this equipment, increase quantity
+                    Equipment existingClothing = documentSnapshot.toObject(Equipment.class);
+                    if (existingClothing != null) {
+                        existingClothing.setQuantity(existingClothing.getQuantity() + 1);
+                        db.collection("users").document(userId).collection("equipment").document(clothing.getImageUrl()).set(existingClothing)
+                            .addOnSuccessListener(aVoid -> {
+                                Log.d(TAG, "Increased clothing quantity for user " + userId + ", new quantity: " + existingClothing.getQuantity());
+                            });
+                    }
+                } else {
+                    // User doesn't have this equipment, add new one
+                    db.collection("users").document(userId).collection("equipment").document(clothing.getImageUrl()).set(clothing)
+                        .addOnSuccessListener(aVoid -> {
+                            Log.d(TAG, "Awarded new clothing to user " + userId);
+                        });
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Error checking existing clothing for user " + userId, e);
+            });
+    }
+
+    // Award coins reward (50% of next boss reward)
+    private void awardCoinsReward(String userId) {
+        Log.d(TAG, "Awarding coins to user: " + userId);
+        
+        // Get user's boss to determine level
+        bossRepository.getBossByUserId(userId, new BossRepository.RepositoryCallback<Boss>() {
+            @Override
+            public void onSuccess(Boss boss) {
+                if (boss != null) {
+                    int currentLevel = boss.getLevel();
+                    int nextLevel = currentLevel + 1;
+                    
+                    // Calculate coins for next level (50% of next boss reward)
+                    int nextLevelCoins = calculateCoinsReward(nextLevel);
+                    int rewardCoins = nextLevelCoins / 2;
+                    
+                    // Update user coins directly in Firebase
+                    FirebaseFirestore db = FirebaseFirestore.getInstance();
+                    db.collection("users").document(userId).get()
+                        .addOnSuccessListener(documentSnapshot -> {
+                            if (documentSnapshot.exists()) {
+                                com.example.habittrackerrpg.models.User user = documentSnapshot.toObject(com.example.habittrackerrpg.models.User.class);
+                                if (user != null) {
+                                    int currentCoins = user.getCoins();
+                                    
+                                    // Update only the coins field
+                                    db.collection("users").document(userId).update("coins", currentCoins + rewardCoins)
+                                        .addOnSuccessListener(aVoid -> {
+                                            Log.d(TAG, "Awarded " + rewardCoins + " coins to user " + userId + 
+                                                      " (50% of level " + nextLevel + " boss reward: " + nextLevelCoins + ")");
+                                        })
+                                        .addOnFailureListener(e -> {
+                                            Log.e(TAG, "Error updating user coins for " + userId, e);
+                                        });
+                                }
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            Log.e(TAG, "Error getting user for coins update " + userId, e);
+                        });
+                } else {
+                    Log.w(TAG, "No boss found for user " + userId + ", cannot calculate coins reward");
+                }
+            }
+
+            @Override
+            public void onError(Exception e) {
+                Log.e(TAG, "Error getting boss for user " + userId, e);
+            }
+        });
+    }
+
+    // Calculate coins reward for a specific level (same logic as BossRepository)
+    private int calculateCoinsReward(int level) {
+        if (level == 1) {
+            return 200;
+        }
+        // 20% više nego kod prethodnog
+        int previousReward = calculateCoinsReward(level - 1);
+        return previousReward + (previousReward * 20 / 100);
     }
 }

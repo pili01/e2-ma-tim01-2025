@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.AuthActivity;
+import com.example.habittrackerrpg.adapters.BadgeAdapter;
 import com.example.habittrackerrpg.adapters.EquipmentAdapter;
 import com.example.habittrackerrpg.enums.EquipmentType;
 import com.example.habittrackerrpg.enums.NotificationType;
@@ -106,6 +107,13 @@ public class ProfileFragment extends Fragment {
         if (userId.equals(myId)) {
             user = authViewModel.getCurrentUser().getValue();
             isMyProfile = true;
+            
+            // Observe current user changes to update profile data automatically
+            authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), updatedUser -> {
+                if (updatedUser != null) {
+                    fillProfileData(view, updatedUser);
+                }
+            });
         } else {
             authViewModel.fetchUserById(userId);
         }
@@ -236,17 +244,35 @@ public class ProfileFragment extends Fragment {
                     .commit();
         });
 
-        RecyclerView recyclerView = view.findViewById(R.id.profile_equipment_list);
-        recyclerView.setLayoutManager(
+        // Setup equipment RecyclerView
+        RecyclerView equipmentRecyclerView = view.findViewById(R.id.profile_equipment_list);
+        equipmentRecyclerView.setLayoutManager(
                 new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         );
+
+        // Setup badges RecyclerView
+        RecyclerView badgesRecyclerView = view.findViewById(R.id.profile_badges_list);
+        badgesRecyclerView.setLayoutManager(
+                new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        );
+        
+        BadgeAdapter badgeAdapter = new BadgeAdapter(requireContext());
+        badgesRecyclerView.setAdapter(badgeAdapter);
 
         authViewModel.fetchUserEquipment(userId, false);
 
         authViewModel.getUserEquipmentLiveData().observe(getViewLifecycleOwner(), equipmentList -> {
             if (equipmentList != null) {
                 EquipmentAdapter adapter = new EquipmentAdapter(equipmentList, true, this::showEquipmentDetails);
-                recyclerView.setAdapter(adapter);
+                equipmentRecyclerView.setAdapter(adapter);
+            }
+        });
+
+        // Observe user changes to update badges
+        authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), updatedUser -> {
+            if (updatedUser != null && isMyProfile) {
+                int totalBadges = updatedUser.getSpecialMissionBadges();
+                badgeAdapter.updateBadges(totalBadges);
             }
         });
 
@@ -305,6 +331,7 @@ public class ProfileFragment extends Fragment {
         TextView titleText = view.findViewById(R.id.profile_title);
         TextView levelText = view.findViewById(R.id.profile_level);
         TextView xpText = view.findViewById(R.id.profile_xp);
+        TextView badgesText = view.findViewById(R.id.profile_badges_count);
         TextView ppText = view.findViewById(R.id.profile_power_points);
         TextView coinsText = view.findViewById(R.id.profile_coins);
         int resId = getResources().getIdentifier(user.getAvatar(), "drawable", requireContext().getPackageName());
@@ -314,6 +341,7 @@ public class ProfileFragment extends Fragment {
         titleText.setText(getString(R.string.title) + user.getTitle());
         levelText.setText(getString(R.string.level) + ": " + String.valueOf(user.getLevel()));
         xpText.setText(getString(R.string.xp) + ": " + String.valueOf(user.getXP()));
+        badgesText.setText(getString(R.string.badges) + ": " + String.valueOf(user.getSpecialMissionBadges()));
         ppText.setText(getString(R.string.PP) + ": " + String.valueOf(user.getPP()));
         coinsText.setText(getString(R.string.coins) + ": " + String.valueOf(user.getCoins()));
     }

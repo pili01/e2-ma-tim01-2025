@@ -49,6 +49,7 @@ public class UserRepository {
     private final MutableLiveData<Equipment> receivedEquipmentLiveData;
     private final FirebaseFirestore db;
     private final SpecialMissionService specialMissionService;
+    private com.google.firebase.firestore.ListenerRegistration currentUserListener;
 
     @Inject
     public UserRepository(StatisticsRepository statisticsRepository, SpecialMissionService specialMissionService) {
@@ -69,6 +70,9 @@ public class UserRepository {
         userEquipmentUpdatedLiveData = new MutableLiveData<>();
         repositoryMessageLiveData = new MutableLiveData<>();
         receivedEquipmentLiveData = new MutableLiveData<>();
+        
+        // Setup real-time listener for current user
+        setupCurrentUserListener();
     }
 
     private List<Equipment> getDefaultEquipmentList() {
@@ -743,5 +747,35 @@ public class UserRepository {
         userEquipmentUpdatedLiveData.setValue(false);
         repositoryMessageLiveData.setValue(null);
         receivedEquipmentLiveData.setValue(null);
+    }
+
+    private void setupCurrentUserListener() {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+            String uid = fUser.getUid();
+            
+            // Remove existing listener if any
+            if (currentUserListener != null) {
+                currentUserListener.remove();
+            }
+            
+            // Setup real-time listener for current user
+            currentUserListener = db.collection("users").document(uid)
+                .addSnapshotListener((documentSnapshot, e) -> {
+                    if (e != null) {
+                        Log.e(TAG, "Error listening to current user changes", e);
+                        return;
+                    }
+                    
+                    if (documentSnapshot != null && documentSnapshot.exists()) {
+                        User user = documentSnapshot.toObject(User.class);
+                        if (user != null) {
+                            user.setUid(uid);
+                            currentUserLiveData.setValue(user);
+                            Log.d(TAG, "Current user data updated via listener: " + user.getSpecialMissionBadges() + " badges");
+                        }
+                    }
+                });
+        }
     }
 }

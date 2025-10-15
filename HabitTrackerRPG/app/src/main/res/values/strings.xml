@@ -9,6 +9,7 @@
     <string name="xp">XP</string>
     <string name="PP">PP</string>
     <string name="badges">Badges</string>
+    <string name="badge_image">Badge slika</string>
 
     <string name="qr_code">QR kod</string>
     <string name="Registration_successful">Uspješna registracija.</string>

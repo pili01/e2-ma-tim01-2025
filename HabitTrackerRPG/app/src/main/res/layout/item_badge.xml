@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="80dp"
-    android:layout_height="80dp"
-    android:layout_margin="8dp"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:gravity="center"
-    android:orientation="vertical">
+    android:padding="8dp">
 
     <ImageView
         android:id="@+id/badge_image"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:scaleType="centerCrop" />
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:src="@drawable/bronze_badge"
+        android:contentDescription="@string/badge_image" />
 
     <TextView
         android:id="@+id/badge_level"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/text_primary"
+        android:text="Bronze"
         android:textSize="12sp"
-        android:textStyle="bold" />
-
+        android:textColor="@color/text_primary"
+        android:layout_marginTop="4dp" />
 </LinearLayout>

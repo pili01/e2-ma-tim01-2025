@@ -280,7 +280,7 @@ public class SpecialMissionService {
             
             // Distribute rewards if mission was successful
             if (isSuccessful) {
-                distributeRewardsForSuccessfulMission(missionId, mission.getMemberIds());
+                distributeRewardsForSuccessfulMission(mission);
             }
             
             // IMPORTANT: After completing mission, reload it so UI can see the completed state
@@ -321,13 +321,18 @@ public class SpecialMissionService {
     // ==================== SPECIAL MISSION REWARDS ====================
 
     // Distribute rewards for successful special mission
-    private void distributeRewardsForSuccessfulMission(String missionId, List<String> memberIds) {
+    private void distributeRewardsForSuccessfulMission(SpecialMission mission) {
+        String missionId = mission.getMissionId();
+        List<String> memberIds = mission.getMemberIds();
         Log.d(TAG, "Distributing rewards for successful mission: " + missionId);
         
         for (String memberId : memberIds) {
             try {
-                // 1. Award badge (increment special mission badges count)
-                awardSpecialMissionBadge(memberId);
+                MemberProgress progress = mission.getMemberProgressById(memberId);
+                int totalDamageDealt = progress != null ? progress.getTotalDamageDealt() : 0;
+                
+                // 1. Award badge based on individual contribution
+                awardSpecialMissionBadge(memberId, totalDamageDealt);
                 
                 // 2. Award potion equipment
                 awardPotionEquipment(memberId);
@@ -338,16 +343,32 @@ public class SpecialMissionService {
                 // 4. Award coins (50% of next boss reward)
                 awardCoinsReward(memberId);
                 
-                Log.d(TAG, "Successfully distributed rewards to member: " + memberId);
+                Log.d(TAG, "Successfully distributed rewards to member: " + memberId + " (damage: " + totalDamageDealt + ")");
             } catch (Exception e) {
                 Log.e(TAG, "Error distributing rewards to member " + memberId, e);
             }
         }
     }
 
-    // Award special mission badge
-    private void awardSpecialMissionBadge(String userId) {
-        Log.d(TAG, "Awarding badge to user: " + userId);
+    // Award special mission badge based on individual contribution
+    private void awardSpecialMissionBadge(String userId, int totalDamageDealt) {
+        Log.d(TAG, "Awarding badge to user: " + userId + " with damage: " + totalDamageDealt);
+        
+        // Determine badge type based on damage dealt
+        String badgeField;
+        if (totalDamageDealt >= 25) {
+            badgeField = "goldBadges";
+            Log.d(TAG, "Awarding GOLD badge to user " + userId);
+        } else if (totalDamageDealt >= 15) {
+            badgeField = "silverBadges";
+            Log.d(TAG, "Awarding SILVER badge to user " + userId);
+        } else if (totalDamageDealt >= 5) {
+            badgeField = "bronzeBadges";
+            Log.d(TAG, "Awarding BRONZE badge to user " + userId);
+        } else {
+            Log.d(TAG, "User " + userId + " did not earn any badge (damage: " + totalDamageDealt + ")");
+            return; // No badge earned
+        }
         
         FirebaseFirestore db = FirebaseFirestore.getInstance();
         db.collection("users").document(userId).get()
@@ -355,15 +376,24 @@ public class SpecialMissionService {
                 if (documentSnapshot.exists()) {
                     com.example.habittrackerrpg.models.User user = documentSnapshot.toObject(com.example.habittrackerrpg.models.User.class);
                     if (user != null) {
-                        int currentBadges = user.getSpecialMissionBadges();
+                        int currentBadges = 0;
+                        if ("goldBadges".equals(badgeField)) {
+                            currentBadges = user.getGoldBadges();
+                        } else if ("silverBadges".equals(badgeField)) {
+                            currentBadges = user.getSilverBadges();
+                        } else if ("bronzeBadges".equals(badgeField)) {
+                            currentBadges = user.getBronzeBadges();
+                        }
                         
-                        // Update only the badge field using update() to avoid overwriting other data
-                        db.collection("users").document(userId).update("specialMissionBadges", currentBadges + 1)
+                        final int finalCurrentBadges = currentBadges;
+                        
+                        // Update only the specific badge field using update() to avoid overwriting other data
+                        db.collection("users").document(userId).update(badgeField, finalCurrentBadges + 1)
                             .addOnSuccessListener(aVoid -> {
-                                Log.d(TAG, "Awarded badge to user " + userId + ", total badges: " + (currentBadges + 1));
+                                Log.d(TAG, "Awarded " + badgeField + " to user " + userId + ", new count: " + (finalCurrentBadges + 1));
                             })
                             .addOnFailureListener(e -> {
-                                Log.e(TAG, "Error awarding badge to user " + userId, e);
+                                Log.e(TAG, "Error awarding " + badgeField + " to user " + userId, e);
                             });
                     }
                 }

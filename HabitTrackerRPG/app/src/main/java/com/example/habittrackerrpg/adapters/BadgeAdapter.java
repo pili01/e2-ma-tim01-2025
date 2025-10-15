@@ -42,12 +42,24 @@ public class BadgeAdapter extends RecyclerView.Adapter<BadgeAdapter.BadgeViewHol
         return badges.size();
     }
 
-    public void updateBadges(int totalBadges) {
+    public void updateBadges(int bronzeBadges, int silverBadges, int goldBadges) {
         this.badges.clear();
         
-        // Create badge items only for badges that are earned
-        for (int i = 1; i <= totalBadges; i++) {
-            BadgeItem badge = new BadgeItem(i);
+        // Add bronze badges
+        for (int i = 0; i < bronzeBadges; i++) {
+            BadgeItem badge = new BadgeItem("bronze_badge", "Bronze");
+            this.badges.add(badge);
+        }
+        
+        // Add silver badges
+        for (int i = 0; i < silverBadges; i++) {
+            BadgeItem badge = new BadgeItem("silver_badge", "Silver");
+            this.badges.add(badge);
+        }
+        
+        // Add gold badges
+        for (int i = 0; i < goldBadges; i++) {
+            BadgeItem badge = new BadgeItem("gold_badge", "Gold");
             this.badges.add(badge);
         }
         
@@ -55,10 +67,12 @@ public class BadgeAdapter extends RecyclerView.Adapter<BadgeAdapter.BadgeViewHol
     }
 
     static class BadgeItem {
-        int level;
+        String imageUrl;
+        String type;
 
-        BadgeItem(int level) {
-            this.level = level;
+        BadgeItem(String imageUrl, String type) {
+            this.imageUrl = imageUrl;
+            this.type = type;
         }
     }
 
@@ -73,18 +87,17 @@ public class BadgeAdapter extends RecyclerView.Adapter<BadgeAdapter.BadgeViewHol
         }
 
         public void bind(BadgeItem badge) {
-            // Set badge image based on level
-            String imageName = "badge_" + badge.level;
-            int resId = context.getResources().getIdentifier(imageName, "drawable", context.getPackageName());
+            // Set badge image
+            int resId = context.getResources().getIdentifier(badge.imageUrl, "drawable", context.getPackageName());
             if (resId != 0) {
                 badgeImage.setImageResource(resId);
             } else {
-                // Fallback to badge_1 if image not found
-                badgeImage.setImageResource(R.drawable.badge_1);
+                // Fallback to bronze_badge if image not found
+                badgeImage.setImageResource(R.drawable.bronze_badge);
             }
 
-            // Set badge level
-            badgeLevel.setText(String.valueOf(badge.level));
+            // Set badge type
+            badgeLevel.setText(badge.type);
         }
     }
 }

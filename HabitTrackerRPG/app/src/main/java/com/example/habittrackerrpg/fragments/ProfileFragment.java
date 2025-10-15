@@ -271,8 +271,10 @@ public class ProfileFragment extends Fragment {
         // Observe user changes to update badges
         authViewModel.getCurrentUser().observe(getViewLifecycleOwner(), updatedUser -> {
             if (updatedUser != null && isMyProfile) {
-                int totalBadges = updatedUser.getSpecialMissionBadges();
-                badgeAdapter.updateBadges(totalBadges);
+                int bronzeBadges = updatedUser.getBronzeBadges();
+                int silverBadges = updatedUser.getSilverBadges();
+                int goldBadges = updatedUser.getGoldBadges();
+                badgeAdapter.updateBadges(bronzeBadges, silverBadges, goldBadges);
             }
         });
 
@@ -341,7 +343,8 @@ public class ProfileFragment extends Fragment {
         titleText.setText(getString(R.string.title) + user.getTitle());
         levelText.setText(getString(R.string.level) + ": " + String.valueOf(user.getLevel()));
         xpText.setText(getString(R.string.xp) + ": " + String.valueOf(user.getXP()));
-        badgesText.setText(getString(R.string.badges) + ": " + String.valueOf(user.getSpecialMissionBadges()));
+        int totalBadges = user.getBronzeBadges() + user.getSilverBadges() + user.getGoldBadges();
+        badgesText.setText(getString(R.string.badges) + ": " + String.valueOf(totalBadges));
         ppText.setText(getString(R.string.PP) + ": " + String.valueOf(user.getPP()));
         coinsText.setText(getString(R.string.coins) + ": " + String.valueOf(user.getCoins()));
     }

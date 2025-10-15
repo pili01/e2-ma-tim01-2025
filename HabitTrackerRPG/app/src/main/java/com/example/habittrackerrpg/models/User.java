@@ -16,6 +16,9 @@ public class User {
     private String avatar;
     private Date createdAt;
     private int specialMissionBadges = 0;   // Broj uspešno završenih misija
+    private int bronzeBadges = 0;           // Broj bronzanih badge-ova
+    private int silverBadges = 0;           // Broj srebrnih badge-ova  
+    private int goldBadges = 0;             // Broj zlatnih badge-ova
     private List<String> friends;          // Lista UID prijatelja
     private String allianceId;              // ID alijanse kojoj korisnik pripada
 
@@ -145,6 +148,30 @@ public class User {
 
     public void setSpecialMissionBadges(int specialMissionBadges) {
         this.specialMissionBadges = specialMissionBadges;
+    }
+
+    public int getBronzeBadges() {
+        return bronzeBadges;
+    }
+
+    public void setBronzeBadges(int bronzeBadges) {
+        this.bronzeBadges = bronzeBadges;
+    }
+
+    public int getSilverBadges() {
+        return silverBadges;
+    }
+
+    public void setSilverBadges(int silverBadges) {
+        this.silverBadges = silverBadges;
+    }
+
+    public int getGoldBadges() {
+        return goldBadges;
+    }
+
+    public void setGoldBadges(int goldBadges) {
+        this.goldBadges = goldBadges;
     }
 
     public List<String> getFriends() {

@@ -16,6 +16,9 @@ public class MemberProgress {
     
     // Ukupan damage koji je korisnik naneo
     private int totalDamageDealt = 0;
+    
+    // Timestamp poslednje poruke koja je skinula HP bossu (0 = nijedna poruka)
+    private long lastMessageTimestamp = 0;
 
     public MemberProgress() {
         this.messageDays = new ArrayList<>();
@@ -89,6 +92,14 @@ public class MemberProgress {
     
     public void setTotalDamageDealt(int totalDamageDealt) { 
         this.totalDamageDealt = totalDamageDealt; 
+    }
+
+    public long getLastMessageTimestamp() { 
+        return lastMessageTimestamp; 
+    }
+    
+    public void setLastMessageTimestamp(long lastMessageTimestamp) { 
+        this.lastMessageTimestamp = lastMessageTimestamp; 
     }
 
     // Helper methods to check limits

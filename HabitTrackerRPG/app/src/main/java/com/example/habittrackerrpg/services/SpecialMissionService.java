@@ -329,10 +329,9 @@ public class SpecialMissionService {
         for (String memberId : memberIds) {
             try {
                 MemberProgress progress = mission.getMemberProgressById(memberId);
-                int totalDamageDealt = progress != null ? progress.getTotalDamageDealt() : 0;
                 
                 // 1. Award badge based on individual contribution
-                awardSpecialMissionBadge(memberId, totalDamageDealt);
+                awardSpecialMissionBadge(memberId, progress);
                 
                 // 2. Award potion equipment
                 awardPotionEquipment(memberId);
@@ -343,7 +342,7 @@ public class SpecialMissionService {
                 // 4. Award coins (50% of next boss reward)
                 awardCoinsReward(memberId);
                 
-                Log.d(TAG, "Successfully distributed rewards to member: " + memberId + " (damage: " + totalDamageDealt + ")");
+                Log.d(TAG, "Successfully distributed rewards to member: " + memberId + " (progress: " + (progress != null ? "found" : "null") + ")");
             } catch (Exception e) {
                 Log.e(TAG, "Error distributing rewards to member " + memberId, e);
             }
@@ -351,22 +350,34 @@ public class SpecialMissionService {
     }
 
     // Award special mission badge based on individual contribution
-    private void awardSpecialMissionBadge(String userId, int totalDamageDealt) {
-        Log.d(TAG, "Awarding badge to user: " + userId + " with damage: " + totalDamageDealt);
+    private void awardSpecialMissionBadge(String userId, MemberProgress progress) {
+        if (progress == null) {
+            Log.d(TAG, "No progress found for user: " + userId + ", no badge awarded");
+            return;
+        }
         
-        // Determine badge type based on damage dealt
+        // Calculate total completed special tasks
+        int totalCompleted = progress.getEasyTasksCompleted() + 
+                           progress.getHardTasksCompleted() + 
+                           progress.getShopPurchases() + 
+                           progress.getSuccessfulBossAttacks() + 
+                           (progress.isNoUnfinishedTasksBonus() ? 1 : 0);
+        
+        Log.d(TAG, "Awarding badge to user: " + userId + " with completed tasks: " + totalCompleted);
+        
+        // Determine badge type based on completed tasks
         String badgeField;
-        if (totalDamageDealt >= 25) {
+        if (totalCompleted >= 12) {
             badgeField = "goldBadges";
             Log.d(TAG, "Awarding GOLD badge to user " + userId);
-        } else if (totalDamageDealt >= 15) {
+        } else if (totalCompleted >= 8) {
             badgeField = "silverBadges";
             Log.d(TAG, "Awarding SILVER badge to user " + userId);
-        } else if (totalDamageDealt >= 5) {
+        } else if (totalCompleted >= 4) {
             badgeField = "bronzeBadges";
             Log.d(TAG, "Awarding BRONZE badge to user " + userId);
         } else {
-            Log.d(TAG, "User " + userId + " did not earn any badge (damage: " + totalDamageDealt + ")");
+            Log.d(TAG, "User " + userId + " did not earn any badge (completed tasks: " + totalCompleted + ")");
             return; // No badge earned
         }
         
@@ -551,5 +562,71 @@ public class SpecialMissionService {
         // 20% više nego kod prethodnog
         int previousReward = calculateCoinsReward(level - 1);
         return previousReward + (previousReward * 20 / 100);
+    }
+
+    // Process alliance message - called when user sends message in alliance chat
+    public void processAllianceMessage(String userId) {
+        Log.d(TAG, "Processing alliance message for user: " + userId);
+        
+        // Get current active mission for user
+        repository.getActiveMissionForUser(userId);
+        
+        // Use a single-use observer to avoid infinite loops
+        androidx.lifecycle.Observer<SpecialMission> observer = new androidx.lifecycle.Observer<SpecialMission>() {
+            @Override
+            public void onChanged(SpecialMission mission) {
+                if (mission == null) {
+                    Log.d(TAG, "No active mission found for user: " + userId + ", message sent without HP damage");
+                    return; // No active mission - message sent normally, nothing else happens
+                }
+                
+                Log.d(TAG, "Active mission found for user: " + userId + ", checking message timestamp");
+                
+                // Get member progress
+                MemberProgress progress = mission.getMemberProgressById(userId);
+                if (progress == null) {
+                    Log.w(TAG, "Member progress not found for user: " + userId);
+                    return;
+                }
+                
+                long currentTime = System.currentTimeMillis();
+                long lastMessageTime = progress.getLastMessageTimestamp();
+                long oneDayInMillis = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
+                
+                boolean shouldDealDamage = false;
+                
+                if (lastMessageTime == 0) {
+                    // First message ever
+                    Log.d(TAG, "User " + userId + " sending first message, will deal 4 HP damage");
+                    shouldDealDamage = true;
+                } else if ((currentTime - lastMessageTime) >= oneDayInMillis) {
+                    // More than 24 hours passed
+                    Log.d(TAG, "User " + userId + " sending message after 24+ hours, will deal 4 HP damage");
+                    shouldDealDamage = true;
+                } else {
+                    // Less than 24 hours passed
+                    Log.d(TAG, "User " + userId + " sending message within 24 hours, no HP damage");
+                }
+                
+                if (shouldDealDamage) {
+                    // Update timestamp
+                    progress.setLastMessageTimestamp(currentTime);
+                    
+                    // Deal 4 HP damage to boss
+                    repository.dealDamageToBoss(mission.getMissionId(), 4);
+                    
+                    // Update member progress in mission
+                    repository.updateMemberProgress(mission.getMissionId(), userId, progress);
+                    
+                    Log.d(TAG, "User " + userId + " dealt 4 HP damage to boss via alliance message");
+                }
+                
+                // Remove observer to avoid infinite loops
+                repository.getCurrentMissionLiveData().removeObserver(this);
+            }
+        };
+        
+        // Add observer to get the mission
+        repository.getCurrentMissionLiveData().observeForever(observer);
     }
 }

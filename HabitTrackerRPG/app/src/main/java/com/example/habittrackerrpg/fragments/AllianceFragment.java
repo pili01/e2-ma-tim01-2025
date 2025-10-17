@@ -19,11 +19,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.adapters.FriendsAdapter;
+import com.example.habittrackerrpg.enums.NotificationType;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.AllianceViewModel;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
+import com.example.habittrackerrpg.viewmodels.NotificationsViewModel;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class AllianceFragment extends Fragment {
     private AllianceViewModel allianceViewModel;
@@ -44,6 +47,7 @@ public class AllianceFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         allianceViewModel = new ViewModelProvider(requireActivity()).get(AllianceViewModel.class);
         authViewModel = new ViewModelProvider(requireActivity()).get(AuthViewModel.class);
+        NotificationsViewModel notificationsViewModel = new ViewModelProvider(requireActivity()).get(NotificationsViewModel.class);
 
         User currentUser = authViewModel.getCurrentUser().getValue();
         if (currentUser == null || currentUser.getAllianceId() == null) {
@@ -65,6 +69,7 @@ public class AllianceFragment extends Fragment {
                 allianceNameText.setText(alliance.getName());
                 isOwner = alliance.getLeaderId().equals(currentUser.getUid());
                 allianceViewModel.fetchAllianceMembers(allianceId);
+                membersAdapter.submitAlliance(alliance);
                 if (isOwner) {
                     view.findViewById(R.id.owner_label).setVisibility(View.VISIBLE);
                     view.findViewById(R.id.search_alliance_container).setVisibility(View.VISIBLE);
@@ -104,9 +109,10 @@ public class AllianceFragment extends Fragment {
         });
 
         allianceViewModel.getSearchResultsLiveData().observe(getViewLifecycleOwner(), users -> {
-            searchAdapter.submitList(users);
             @SuppressLint("CutPasteId") View searchList = view.findViewById(R.id.alliance_search_list);
             if (users != null && !users.isEmpty()) {
+                users = users.stream().filter(user -> currentUser.getFriends().contains(user.getUid())).collect(Collectors.toList());
+                searchAdapter.submitList(users);
                 searchList.setVisibility(View.VISIBLE);
             } else {
                 searchList.setVisibility(View.GONE);
@@ -116,6 +122,19 @@ public class AllianceFragment extends Fragment {
         allianceViewModel.getAllianceActionFinished().observe(getViewLifecycleOwner(), message -> {
             if (message != null && !message.isEmpty()) {
                 Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                allianceViewModel.clearMessages();
+            }
+        });
+
+        allianceViewModel.getInvitedUserLiveData().observe(getViewLifecycleOwner(), invitedUser -> {
+            if (invitedUser != null) {
+                String notificationMessage = "Korisnik " + currentUser.getUsername() + " vas je pozvao u savez: " + allianceNameText.getText().toString();
+                notificationsViewModel.sendNotification(
+                        invitedUser,
+                        currentUser.getUsername(),
+                        notificationMessage,
+                        NotificationType.ALLIANCE_INVITE
+                );
                 allianceViewModel.clearMessages();
             }
         });

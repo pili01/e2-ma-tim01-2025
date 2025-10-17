@@ -18,6 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel;
 public class AllianceViewModel extends ViewModel {
     private final AllianceRepository allianceRepository;
     private final MutableLiveData<Alliance> allianceLiveData = new MutableLiveData<>();
+    private final MutableLiveData<String> invitedUserLiveData = new MutableLiveData<>();
     private final MutableLiveData<List<User>> allianceMembersLiveData = new MutableLiveData<>();
     private final MutableLiveData<String> allianceActionFinished = new MutableLiveData<>();
     private final MutableLiveData<List<User>> searchResultsLiveData = new MutableLiveData<>();
@@ -56,7 +57,7 @@ public class AllianceViewModel extends ViewModel {
     }
 
     public void inviteToAlliance(String allianceId, String userId) {
-        allianceRepository.inviteToAlliance(allianceId, userId, allianceActionFinished::postValue);
+        allianceRepository.inviteToAlliance(allianceId, userId, allianceActionFinished::postValue, invitedUserLiveData::postValue);
     }
 
     public void disbandAlliance(String allianceId) {
@@ -83,7 +84,15 @@ public class AllianceViewModel extends ViewModel {
         return allianceActionFinished;
     }
 
+    public LiveData<String> getInvitedUserLiveData() {
+        return invitedUserLiveData;
+    }
+
     public void clearMessages() {
+        invitedUserLiveData.setValue(null);
+        allianceLiveData.setValue(null);
+        allianceActionFinished.setValue(null);
+        searchResultsLiveData.setValue(null);
         allianceRepository.clearMessages();
     }
 

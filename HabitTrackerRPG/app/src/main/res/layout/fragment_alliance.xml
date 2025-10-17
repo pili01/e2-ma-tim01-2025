@@ -57,7 +57,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:visibility="gone" />
-        
+
         <Button
             android:id="@+id/disband_alliance_button"
             android:layout_width="match_parent"

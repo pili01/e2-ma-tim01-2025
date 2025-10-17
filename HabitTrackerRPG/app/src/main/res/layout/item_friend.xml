@@ -31,10 +31,20 @@
         android:id="@+id/invite_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Pozovi u savez"
+        android:text="@string/pozovi_u_savez"
         android:visibility="gone"
         android:layout_gravity="end"
         android:textSize="12sp"
         android:backgroundTint="@color/primary_color"
         android:textColor="@android:color/white" />
+    <TextView
+        android:id="@+id/vlasnik_saveza"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:layout_gravity="end"
+        android:textSize="12sp"
+        android:backgroundTint="@color/primary_color"
+        android:textColor="@android:color/white"
+        android:text="@string/Vlasnik" />
 </LinearLayout>

@@ -1,6 +1,10 @@
 package com.example.habittrackerrpg;
 
+import android.Manifest;
+import android.app.ComponentCaller;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -10,7 +14,11 @@ import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -18,17 +26,16 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.habittrackerrpg.activities.SpecialMissionActivity;
-import com.example.habittrackerrpg.fragments.CalendarFragment;
-import com.example.habittrackerrpg.fragments.CategoryManagementFragment;
-import com.example.habittrackerrpg.fragments.CreateTaskFragment;
+import com.example.habittrackerrpg.fragments.NotificationsFragment;
 import com.example.habittrackerrpg.fragments.ProfileFragment;
-import com.example.habittrackerrpg.fragments.TaskListFragment;
 import com.example.habittrackerrpg.viewmodels.AuthViewModel;
 import com.example.habittrackerrpg.viewmodels.TaskViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.messaging.FirebaseMessaging;
 
-import java.util.concurrent.atomic.AtomicReference;
+
+import java.util.Objects;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
@@ -41,10 +48,19 @@ public class MainActivity extends AppCompatActivity {
     private Button specialMissionButton;
     private AuthViewModel authViewModel;
     private TaskViewModel taskViewModel;
+    private ActivityResultLauncher<String> requestPermissionLauncher;
+
+    @Override
+    public void onNewIntent(@NonNull Intent intent, @NonNull ComponentCaller caller) {
+        super.onNewIntent(intent, caller);
+        setIntent(intent);
+        handleIntent(intent);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        handleIntent(getIntent());
         Log.d(TAG, "onCreate() pozvan");
 
         EdgeToEdge.enable(this);
@@ -63,6 +79,9 @@ public class MainActivity extends AppCompatActivity {
 
         Log.d(TAG, "Inicijalizujem view-ove");
         initViews();
+
+        // Zatraži dozvolu za notifikacije
+        setupNotificationPermissionLauncher();
 
         Log.d(TAG, "Postavljam bottom navigation");
         setupBottomNavigation();
@@ -130,6 +149,10 @@ public class MainActivity extends AppCompatActivity {
                 // Set current user ID for TaskViewModel
                 taskViewModel.setCurrentUserId(user.getUid());
                 Log.d(TAG, "Set current user ID: " + user.getUid());
+
+                // Zatraži dozvolu za notifikacije i inicijalizuj FCM token
+                requestNotificationPermission();
+                authViewModel.initializeFCMToken(user.getUid());
 
                 // Omogući/onemogući Boss dugme na osnovu nivoa
                 updateBossButtonState(user.getLevel());
@@ -205,14 +228,14 @@ public class MainActivity extends AppCompatActivity {
                 popup.getMenu().add(getString(R.string.Profile));
                 popup.getMenu().add(getString(R.string.Logout));
                 popup.setOnMenuItemClickListener(menuItem -> {
-                    if (menuItem.getTitle().equals(getString(R.string.Profile))) {
-                        ProfileFragment fragment1 = ProfileFragment.newInstance(authViewModel.getCurrentUser().getValue().getUid());
+                    if (Objects.equals(menuItem.getTitle(), getString(R.string.Profile))) {
+                        ProfileFragment fragment1 = ProfileFragment.newInstance(Objects.requireNonNull(authViewModel.getCurrentUser().getValue()).getUid());
                         getSupportFragmentManager()
                                 .beginTransaction()
                                 .replace(R.id.fragmentContainer, fragment1)
                                 .addToBackStack(null)
                                 .commit();
-                    } else if (menuItem.getTitle().equals(getString(R.string.Logout))) {
+                    } else if (Objects.equals(menuItem.getTitle(), getString(R.string.Logout))) {
                         FirebaseAuth.getInstance().signOut();
                         authViewModel.userLoggedOut();
                     }
@@ -282,5 +305,52 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(MainActivity.this, SpecialMissionActivity.class);
             startActivity(intent);
         });
+    }
+
+    private void setupNotificationPermissionLauncher() {
+        requestPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                isGranted -> {
+                    if (isGranted) {
+                        Log.d(TAG, "Notification permission granted");
+                        Toast.makeText(this, "Notification permission granted", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Log.w(TAG, "Notification permission denied");
+                        Toast.makeText(this, "Notification permission denied. You won't receive push notifications.", Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
+    }
+
+    private void requestNotificationPermission() {
+        // Check if we're on Android 13+ (API level 33+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Check if permission is already granted
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED) {
+                Log.d(TAG, "Notification permission already granted");
+                return;
+            }
+
+            // Request permission
+            Log.d(TAG, "Requesting notification permission");
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else {
+            // For Android 12 and below, notification permission is granted by default
+            Log.d(TAG, "Android version < 13, notification permission granted by default");
+        }
+    }
+
+    // Otvara NotificationsFragment kada se klikne na notifikaciju
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        String openFragment = intent.getStringExtra("open_fragment");
+        if ("notifications".equals(openFragment)) {
+            getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragmentContainer, new NotificationsFragment())
+                    .addToBackStack(null)
+                    .commit();
+        }
     }
 }

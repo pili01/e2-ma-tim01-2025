@@ -87,5 +87,7 @@
     <string name="lanovi_saveza">Članovi saveza:</string>
     <string name="ukini_savez">Ukini savez</string>
     <string name="napusti_savez">Napusti savez</string>
-    <string name="pozovi_korisnike">Pozovi korisnike u savez</string>
+    <string name="pozovi_korisnike">Pozovi prijatelje u savez</string>
+    <string name="pozovi_u_savez">Pozovi u savez</string>
+    <string name="Vlasnik">Vlasnik</string>
 </resources>

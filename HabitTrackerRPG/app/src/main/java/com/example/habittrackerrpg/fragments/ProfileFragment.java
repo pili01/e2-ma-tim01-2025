@@ -305,11 +305,11 @@ public class ProfileFragment extends Fragment {
                 if (message.equals("Friend request accepted.")) {
                     acceptRequestLayout.setVisibility(View.GONE);
                     friends_already_linear.setVisibility(View.VISIBLE);
-                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "Friend request accepted", NotificationType.FRIEND_REQUEST);
+                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "Zahtjev za prijateljstvo prihvaćen", NotificationType.FRIEND_REQUEST);
                 } else if (message.equals("Friend request sent.")) {
                     sendRequestLayout.setVisibility(View.GONE);
                     requestSentLayout.setVisibility(View.VISIBLE);
-                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "New friend request", NotificationType.FRIEND_REQUEST);
+                    notificationsViewModel.sendNotification(userId, loggedInUser.getUsername(), "Novi zahtjev za prijateljstvo", NotificationType.FRIEND_REQUEST);
                 }
                 friendsViewModel.clearMessages();
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();

@@ -230,4 +230,8 @@ public class AuthViewModel extends ViewModel {
     public LiveData<User> getUserProfileLiveData() {
         return userProfileLiveData;
     }
+
+    public void initializeFCMToken(String uid) {
+        userRepository.initializeFCMToken(uid);
+    }
 }

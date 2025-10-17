@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
+import com.example.habittrackerrpg.models.Alliance;
 import com.example.habittrackerrpg.models.User;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
     private final OnFriendClickListener listener;
     private InviteListener inviteListener;
     private final String allianceId; // ID saveza, koristi se za pozivanje
+    private Alliance alliance;
 
     public interface OnFriendClickListener {
         void onFriendClick(User user);
@@ -43,6 +45,12 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
     @SuppressLint("NotifyDataSetChanged")
     public void submitList(List<User> friends) {
         this.friends = friends;
+        notifyDataSetChanged();
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    public void submitAlliance(Alliance alliance) {
+        this.alliance = alliance;
         notifyDataSetChanged();
     }
 
@@ -72,6 +80,13 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
                 holder.inviteButton.setVisibility(View.GONE);
             }
         }
+        if (holder.vlasnik_saveza != null && alliance != null) {
+            if (user.getUid().equals(alliance.getLeaderId())) {
+                holder.vlasnik_saveza.setVisibility(View.VISIBLE);
+            } else {
+                holder.vlasnik_saveza.setVisibility(View.GONE);
+            }
+        }
     }
 
     @Override
@@ -83,12 +98,14 @@ public class FriendsAdapter extends RecyclerView.Adapter<FriendsAdapter.FriendVi
         ImageView avatar;
         TextView username;
         View inviteButton;
+        TextView vlasnik_saveza;
 
         public FriendViewHolder(@NonNull View itemView) {
             super(itemView);
             avatar = itemView.findViewById(R.id.friend_avatar);
             username = itemView.findViewById(R.id.friend_username);
             inviteButton = itemView.findViewById(R.id.invite_button);
+            vlasnik_saveza = itemView.findViewById(R.id.vlasnik_saveza);
         }
     }
 }

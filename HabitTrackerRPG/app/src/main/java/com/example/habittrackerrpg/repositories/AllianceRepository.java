@@ -152,7 +152,7 @@ public class AllianceRepository {
         }
     }
 
-    public void inviteToAlliance(String allianceId, String userId, Consumer<String> callback) {
+    public void inviteToAlliance(String allianceId, String userId, Consumer<String> callback, Consumer<String> invitedUserCallback) {
         db.collection("alliance_invites")
                 .whereEqualTo("allianceId", allianceId)
                 .whereEqualTo("userId", userId)
@@ -171,7 +171,8 @@ public class AllianceRepository {
                         db.collection("alliance_invites")
                                 .add(invite)
                                 .addOnSuccessListener(documentReference -> {
-                                    callback.accept("Korisnik je uspešno pozvan u savez.");
+                                    callback.accept("Korisnik je uspješno pozvan u savez.");
+                                    invitedUserCallback.accept(userId);
                                 })
                                 .addOnFailureListener(e -> {
                                     Log.e(TAG, "Greška pri slanju poziva u savez: ", e);

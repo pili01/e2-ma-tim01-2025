@@ -20,9 +20,12 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.WriteBatch;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -70,9 +73,100 @@ public class UserRepository {
         userEquipmentUpdatedLiveData = new MutableLiveData<>();
         repositoryMessageLiveData = new MutableLiveData<>();
         receivedEquipmentLiveData = new MutableLiveData<>();
-        
+
         // Setup real-time listener for current user
         setupCurrentUserListener();
+    }
+
+    // Token za notifikacije
+    public void initializeFCMToken(String userId) {
+        Log.d(TAG, "=== INITIALIZING FCM TOKEN ===");
+        FirebaseMessaging.getInstance().getToken()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.w(TAG, "Fetching FCM registration token failed", task.getException());
+                        return;
+                    }
+
+                    // Get new FCM registration token
+                    String token = task.getResult();
+                    Log.d(TAG, "FCM Registration Token: " + token);
+                    Log.d(TAG, "Token length: " + (token != null ? token.length() : "null"));
+
+                    // Save token to Firestore for this user
+                    saveFCMTokenToFirestore(userId, token);
+                    Log.d(TAG, "=== FCM TOKEN INITIALIZATION COMPLETE ===");
+                });
+    }
+
+    private void saveFCMTokenToFirestore(String userId, String token) {
+        // First check if fcmTokens array exists, if not create it
+        db.collection("users").document(userId).get()
+                .addOnSuccessListener(documentSnapshot -> {
+                    if (documentSnapshot.exists()) {
+                        Map<String, Object> userData = documentSnapshot.getData();
+                        List<String> fcmTokens = new ArrayList<>();
+
+                        // Get existing tokens or create new list
+                        if (userData != null && userData.containsKey("fcmTokens")) {
+                            Object existingTokens = userData.get("fcmTokens");
+                            if (existingTokens instanceof List) {
+                                fcmTokens.addAll((List<String>) existingTokens);
+                            }
+                        }
+
+                        // Add new token if not already present
+                        if (!fcmTokens.contains(token)) {
+                            fcmTokens.add(token);
+
+                            Map<String, Object> updates = new HashMap<>();
+                            updates.put("fcmTokens", fcmTokens);
+
+                            db.collection("users").document(userId)
+                                    .update(updates)
+                                    .addOnSuccessListener(aVoid -> {
+                                        removeFCMTokenFromOtherUsers(userId, token);
+                                        Log.d(TAG, "FCM token saved to Firestore for user: " + userId + ", total tokens: " + fcmTokens.size());
+                                    })
+                                    .addOnFailureListener(e -> {
+                                        Log.e(TAG, "Error saving FCM token to Firestore", e);
+                                    });
+                        } else {
+                            Log.d(TAG, "FCM token already exists for user: " + userId);
+                        }
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error getting user document for FCM token update", e);
+                });
+    }
+
+    private void removeFCMTokenFromOtherUsers(String userId, String token) {
+        db.collection("users").whereArrayContains("fcmTokens", token).get()
+                .addOnSuccessListener(querySnapshot -> {
+                    for (var document : querySnapshot.getDocuments()) {
+                        String otherUserId = document.getId();
+                        if (!Objects.equals(otherUserId, userId)) {
+                            List<String> fcmTokens = (List<String>) document.get("fcmTokens");
+                            if (fcmTokens != null && fcmTokens.contains(token)) {
+                                fcmTokens.remove(token);
+                                Map<String, Object> updates = new HashMap<>();
+                                updates.put("fcmTokens", fcmTokens);
+                                db.collection("users").document(otherUserId)
+                                        .update(updates)
+                                        .addOnSuccessListener(aVoid -> {
+                                            Log.d(TAG, "Removed FCM token from other user: " + otherUserId);
+                                        })
+                                        .addOnFailureListener(e -> {
+                                            Log.e(TAG, "Error removing FCM token from other user", e);
+                                        });
+                            }
+                        }
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error querying users for FCM token removal", e);
+                });
     }
 
     private List<Equipment> getDefaultEquipmentList() {
@@ -178,7 +272,7 @@ public class UserRepository {
             if (task.isSuccessful()) {
                 if (buying) {
                     updateUserCoins(-equipment.getPrice());
-                    
+
                     // SPECIAL MISSION LOGIC: Process shop purchase on main thread
                     processSpecialMissionShopPurchase(uid);
                 }
@@ -753,29 +847,29 @@ public class UserRepository {
         FirebaseUser fUser = auth.getCurrentUser();
         if (fUser != null) {
             String uid = fUser.getUid();
-            
+
             // Remove existing listener if any
             if (currentUserListener != null) {
                 currentUserListener.remove();
             }
-            
+
             // Setup real-time listener for current user
             currentUserListener = db.collection("users").document(uid)
-                .addSnapshotListener((documentSnapshot, e) -> {
-                    if (e != null) {
-                        Log.e(TAG, "Error listening to current user changes", e);
-                        return;
-                    }
-                    
-                    if (documentSnapshot != null && documentSnapshot.exists()) {
-                        User user = documentSnapshot.toObject(User.class);
-                        if (user != null) {
-                            user.setUid(uid);
-                            currentUserLiveData.setValue(user);
-                            Log.d(TAG, "Current user data updated via listener: " + user.getSpecialMissionBadges() + " badges");
+                    .addSnapshotListener((documentSnapshot, e) -> {
+                        if (e != null) {
+                            Log.e(TAG, "Error listening to current user changes", e);
+                            return;
                         }
-                    }
-                });
+
+                        if (documentSnapshot != null && documentSnapshot.exists()) {
+                            User user = documentSnapshot.toObject(User.class);
+                            if (user != null) {
+                                user.setUid(uid);
+                                currentUserLiveData.setValue(user);
+                                Log.d(TAG, "Current user data updated via listener: " + user.getSpecialMissionBadges() + " badges");
+                            }
+                        }
+                    });
         }
     }
 }

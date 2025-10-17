@@ -1,6 +1,8 @@
 package com.example.habittrackerrpg;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -33,7 +35,16 @@ public class AuthActivity extends AppCompatActivity {
         authViewModel.isLoggedIn().observe(this, isLoggedIn -> {
             if (isLoggedIn != null && isLoggedIn) {
                 // Navigate to MainActivity
-                startActivity(new android.content.Intent(this, MainActivity.class));
+                Intent intent = new Intent(this, MainActivity.class);
+                // Prenesi open_fragment flag ako postoji
+                if (getIntent() != null && getIntent().hasExtra("open_fragment")) {
+                    String openFragment = getIntent().getStringExtra("open_fragment");
+                    intent.putExtra("open_fragment", openFragment);
+                    Log.d("AuthActivity", "Passing open_fragment to MainActivity: " + openFragment);
+                } else {
+                    Log.d("AuthActivity", "No open_fragment to pass to MainActivity");
+                }
+                startActivity(intent);
                 finish();
             }
         });

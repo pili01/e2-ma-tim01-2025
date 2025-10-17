@@ -40,7 +40,6 @@
         <activity
             android:name=".activities.SplashScreenActivity"
             android:exported="true"
-            android:label="Shop App"
             android:theme="@style/Theme.HabitTrackerRPG">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -75,6 +74,11 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="habit_tracker_notifications" />
+
+        <!-- Alliance invite action receiver -->
+        <receiver
+            android:name=".receivers.AllianceInviteActionReceiver"
+            android:exported="false" />
 
     </application>
 

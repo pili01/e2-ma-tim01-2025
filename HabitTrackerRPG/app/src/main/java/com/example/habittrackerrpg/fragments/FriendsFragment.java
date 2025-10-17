@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.activities.PortraitCaptureActivity;
+import com.example.habittrackerrpg.activities.SpecialMissionActivity;
 import com.example.habittrackerrpg.adapters.FriendsAdapter;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.AllianceViewModel;
@@ -106,6 +107,10 @@ public class FriendsFragment extends Fragment {
         allianceViewModel.getAllianceCreatedLiveData().observe(getViewLifecycleOwner(), success -> {
             if (success != null && success) {
                 allianceViewModel.clearMessages();
+                Intent missionIntent = new Intent(requireContext(), SpecialMissionActivity.class);
+                missionIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                missionIntent.putExtra("open_fragment", "alliance");
+                startActivity(missionIntent);
                 Toast.makeText(requireContext(), "Savez kreiran!", Toast.LENGTH_SHORT).show();
             }
         });

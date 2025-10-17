@@ -311,10 +311,73 @@ app.get('/user/:userId/fcm-token', async (req, res) => {
     }
 });
 
+// Send notification to all users in an alliance
+app.post('/send-notification-to-alliance', async (req, res) => {
+    try {
+        const { allianceId, title, body, type, senderUsername, data } = req.body;
+
+        if (!allianceId || !title || !body) {
+            return res.status(400).json({ error: 'Missing required fields: allianceId, title, body' });
+        }
+
+        // Find all users with this allianceId
+        const usersSnapshot = await db.collection('users').where('allianceId', '==', allianceId).get();
+        if (usersSnapshot.empty) {
+            return res.status(404).json({ error: 'No users found for alliance' });
+        }
+
+        const tokens = [];
+        usersSnapshot.forEach(doc => {
+            const u = doc.data();
+            if (u.username !== senderUsername && u.fcmTokens && Array.isArray(u.fcmTokens)) {
+                for (const t of u.fcmTokens) {
+                    if (t && t.trim() !== '') tokens.push(t);
+                }
+            }
+        });
+
+        if (tokens.length === 0) {
+            return res.status(404).json({ error: 'No FCM tokens for alliance members' });
+        }
+
+        const baseMessage = {
+            notification: { title, body },
+            data: {
+                timestamp: new Date().toISOString(),
+                type: type || 'ALLIANCE_MESSAGE',
+                allianceId,
+                open_fragment: 'chat',
+                ...data
+            },
+            android: {
+                notification: { icon: 'ic_notification', color: '#FF5722', sound: 'default', visibility: 'public', sticky: true },
+                ttl: 60 * 60 * 24 * 28,
+                priority: 'high'
+            },
+            apns: {
+                payload: { aps: { sound: 'default', badge: 1, 'content-available': 1, alert: { title, body } } },
+                headers: stringifyHeaders({ 'apns-priority': '10', 'apns-expiration': Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 28) })
+            }
+        };
+
+        const sendPromises = tokens.map(token => admin.messaging().send({ ...baseMessage, token }));
+        const results = await Promise.allSettled(sendPromises);
+
+        const successCount = results.filter(r => r.status === 'fulfilled').length;
+        const failCount = results.length - successCount;
+
+        res.json({ success: true, total: tokens.length, sent: successCount, failed: failCount });
+    } catch (error) {
+        console.error('Error sending to alliance:', error);
+        res.status(500).json({ error: 'Failed to send to alliance', details: error.message });
+    }
+});
+
 // Update Android app to use HTTP endpoint instead of Firebase Functions
 app.listen(PORT, () => {
     console.log(`🚀 Habit Tracker Backend running on port ${PORT}`);
     console.log(`📱 Health check: http://localhost:${PORT}/health`);
     console.log(`📨 Send notification: POST http://localhost:${PORT}/send-notification`);
     console.log(`👤 Send to user: POST http://localhost:${PORT}/send-notification-to-user`);
+    console.log(`🛡️  Send to alliance: POST http://localhost:${PORT}/send-notification-to-alliance`);
 });

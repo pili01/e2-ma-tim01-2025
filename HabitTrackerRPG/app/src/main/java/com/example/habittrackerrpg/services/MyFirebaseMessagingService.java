@@ -10,6 +10,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 
+import com.example.habittrackerrpg.receivers.AllianceInviteActionReceiver;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -38,6 +39,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         Log.d(TAG, "Message ID: " + remoteMessage.getMessageId());
         Log.d(TAG, "Message Type: " + remoteMessage.getMessageType());
         Log.d(TAG, "Sent Time: " + remoteMessage.getSentTime());
+        Log.d(TAG, "App in foreground: " + isAppInForeground());
 
         // Handle data payload
         if (!remoteMessage.getData().isEmpty()) {
@@ -50,13 +52,12 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         if (remoteMessage.getNotification() != null) {
             Log.d(TAG, "Message Notification Title: " + remoteMessage.getNotification().getTitle());
             Log.d(TAG, "Message Notification Body: " + remoteMessage.getNotification().getBody());
-
+            
             RemoteMessage.Notification notification = remoteMessage.getNotification();
-            sendNotification(notification.getTitle(), notification.getBody());
+            sendNotification(notification.getTitle(), notification.getBody(), remoteMessage.getData(), notification);
         } else {
             Log.d(TAG, "No notification payload in message");
         }
-
         Log.d(TAG, "=== END FCM MESSAGE ===");
     }
 
@@ -120,17 +121,25 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
     }
 
-    private void sendNotification(String title, String messageBody) {
+    private void sendNotification(String title, String messageBody, Map<String, String> data, RemoteMessage.Notification notification) {
+        Log.d(TAG, "sendNotification called with data: " + data);
         Intent intent = new Intent(this, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        intent.putExtra("open_fragment", "notifications");
+        if (data != null && data.containsKey("type") && "ALLIANCE_MESSAGE".equals(data.get("type"))) {
+            intent.putExtra("open_fragment", "chat");
+            Log.d(TAG, "Setting open_fragment to chat for ALLIANCE_MESSAGE");
+        } else {
+            intent.putExtra("open_fragment", "notifications");
+            Log.d(TAG, "Setting open_fragment to notifications for other types");
+        }
 
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, intent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        // Use unique ID to prevent intent reuse
+        int notificationId = (int) System.currentTimeMillis();
+        PendingIntent pendingIntent = PendingIntent.getActivity(this, notificationId, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
 
         createNotificationChannel();
 
-        // Create notification with better offline handling
         NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title != null ? title : "Habit Tracker RPG")
@@ -147,13 +156,52 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 // Show timestamp
                 .setShowWhen(true);
 
+        // Check if this is an alliance invite notification with action buttons
+        if (data != null && data.containsKey("type") && "ALLIANCE_INVITE".equals(data.get("type"))) {
+            addAllianceInviteActions(notificationBuilder, data);
+        }
+
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
 
-        // Use timestamp as unique ID to prevent overwrites
-        int notificationId = (int) System.currentTimeMillis();
+        // Use the same ID as PendingIntent
         notificationManager.notify(notificationId, notificationBuilder.build());
 
         Log.d(TAG, "Notification sent with ID: " + notificationId);
+    }
+
+    private void addAllianceInviteActions(NotificationCompat.Builder builder, Map<String, String> data) {
+        String allianceId = data.get("allianceId");
+        String allianceName = data.get("allianceName");
+        String inviteId = data.get("inviteId");
+        String fromUsername = data.get("fromUsername");
+
+        // Accept action
+        Intent acceptIntent = new Intent(this, AllianceInviteActionReceiver.class);
+        acceptIntent.setAction("ACCEPT_INVITE");
+        acceptIntent.putExtra("inviteId", inviteId);
+        acceptIntent.putExtra("allianceId", allianceId);
+        acceptIntent.putExtra("allianceName", allianceName);
+        acceptIntent.putExtra("fromUsername", fromUsername);
+
+        PendingIntent acceptPendingIntent = PendingIntent.getBroadcast(this,
+                (int) System.currentTimeMillis(), acceptIntent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        // Decline action
+        Intent declineIntent = new Intent(this, AllianceInviteActionReceiver.class);
+        declineIntent.setAction("DECLINE_INVITE");
+        declineIntent.putExtra("inviteId", inviteId);
+        declineIntent.putExtra("allianceId", allianceId);
+
+        PendingIntent declinePendingIntent = PendingIntent.getBroadcast(this,
+                (int) System.currentTimeMillis() + 1, declineIntent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        // Add action buttons
+        builder.addAction(R.drawable.ic_check, "Prihvati", acceptPendingIntent)
+                .addAction(R.drawable.ic_close, "Odbij", declinePendingIntent)
+                .setOngoing(true) // Make notification persistent (cannot be dismissed)
+                .setAutoCancel(false); // Don't auto-cancel when tapped
     }
 
     private void createNotificationChannel() {
@@ -183,5 +231,20 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         channel.setBypassDnd(true);
         return channel;
+    }
+
+    private boolean isAppInForeground() {
+        android.app.ActivityManager activityManager = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager != null) {
+            java.util.List<android.app.ActivityManager.RunningAppProcessInfo> runningProcesses = activityManager.getRunningAppProcesses();
+            if (runningProcesses != null) {
+                for (android.app.ActivityManager.RunningAppProcessInfo processInfo : runningProcesses) {
+                    if (processInfo.processName.equals(getPackageName())) {
+                        return processInfo.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

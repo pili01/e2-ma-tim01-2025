@@ -3,6 +3,7 @@ package com.example.habittrackerrpg.models;
 import com.example.habittrackerrpg.enums.NotificationType;
 
 import java.util.Date;
+import java.util.Map;
 
 public class Notification {
     private String id;
@@ -13,6 +14,7 @@ public class Notification {
     private NotificationType type;
     private Date timestamp;
     private boolean read;
+    private Map<String, Object> customData;
 
     public Notification() {
     }
@@ -26,6 +28,18 @@ public class Notification {
         this.type = type;
         this.timestamp = timestamp;
         this.read = read;
+    }
+
+    public Notification(String id, String fromUserId, String fromUsername, String toUserId, String message, NotificationType type, Date timestamp, boolean read, Map<String, Object> customData) {
+        this.id = id;
+        this.fromUserId = fromUserId;
+        this.fromUsername = fromUsername;
+        this.toUserId = toUserId;
+        this.message = message;
+        this.type = type;
+        this.timestamp = timestamp;
+        this.read = read;
+        this.customData = customData;
     }
 
     public String getId() {
@@ -90,5 +104,13 @@ public class Notification {
 
     public void setFromUsername(String fromUsername) {
         this.fromUsername = fromUsername;
+    }
+
+    public Map<String, Object> getCustomData() {
+        return customData;
+    }
+
+    public void setCustomData(Map<String, Object> customData) {
+        this.customData = customData;
     }
 }

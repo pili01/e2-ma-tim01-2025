@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private AuthViewModel authViewModel;
     private TaskViewModel taskViewModel;
     private ActivityResultLauncher<String> requestPermissionLauncher;
+    private String pendingOpenFragment = null;
 
     @Override
     public void onNewIntent(@NonNull Intent intent, @NonNull ComponentCaller caller) {
@@ -58,9 +59,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        handleIntent(getIntent());
+        // Sačuvaj open_fragment flag ako postoji
+        Intent intent = getIntent();
+        Log.d(TAG, "onCreate: Intent = " + intent);
+        if (intent != null) {
+            Log.d(TAG, "onCreate: Intent extras = " + intent.getExtras());
+            if (intent.hasExtra("open_fragment")) {
+                pendingOpenFragment = intent.getStringExtra("open_fragment");
+                Log.d(TAG, "onCreate: Pending open fragment: " + pendingOpenFragment);
+            } else {
+                Log.d(TAG, "onCreate: No open_fragment extra found");
+            }
+        } else {
+            Log.d(TAG, "onCreate: Intent is null");
+        }
         Log.d(TAG, "onCreate() pozvan");
 
         EdgeToEdge.enable(this);
@@ -139,8 +160,12 @@ public class MainActivity extends AppCompatActivity {
             progressBar.setVisibility(View.GONE);
             if (user == null) {
                 Log.d(TAG, "Korisnik nije prijavljen, preusmeravam na AuthActivity");
-                Intent intent = new Intent(this, AuthActivity.class);
-                startActivity(intent);
+                Intent newIntent = new Intent(this, AuthActivity.class);
+                // Prenesi pending fragment kroz login proces
+                if (pendingOpenFragment != null) {
+                    newIntent.putExtra("open_fragment", pendingOpenFragment);
+                }
+                startActivity(newIntent);
                 finish();
             } else {
                 Log.d(TAG, "Korisnik je prijavljen: " + user.getEmail());
@@ -156,6 +181,14 @@ public class MainActivity extends AppCompatActivity {
 
                 // Omogući/onemogući Boss dugme na osnovu nivoa
                 updateBossButtonState(user.getLevel());
+
+                // Obrađuj pending fragment nakon što se korisnik prijavi
+                if (pendingOpenFragment != null) {
+                    Log.d(TAG, "Processing pending fragment: " + pendingOpenFragment);
+                    handlePendingFragment();
+                } else {
+                    Log.d(TAG, "No pending fragment to process");
+                }
             }
         });
 
@@ -169,8 +202,8 @@ public class MainActivity extends AppCompatActivity {
                 if (!message.equals("No authenticated user.")) {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 }
-                Intent intent = new Intent(this, AuthActivity.class);
-                startActivity(intent);
+                Intent newIntent = new Intent(this, AuthActivity.class);
+                startActivity(newIntent);
                 finish();
             }
         });
@@ -185,7 +218,19 @@ public class MainActivity extends AppCompatActivity {
     public void onResume() {
         super.onResume();
         Log.d(TAG, "onResume() pozvan");
-
+        
+        // Proveri da li ima pending fragment kada se aplikacija vrati u fokus
+        if (pendingOpenFragment != null && authViewModel != null && authViewModel.getCurrentUser().getValue() != null) {
+            Log.d(TAG, "onResume: Processing pending fragment: " + pendingOpenFragment);
+            handlePendingFragment();
+        }
+        
+        // Proveri da li ima pending intent kada se aplikacija vrati u fokus
+        Intent intent = getIntent();
+        if (intent != null && intent.hasExtra("open_fragment")) {
+            Log.d(TAG, "onResume: Processing intent with open_fragment: " + intent.getStringExtra("open_fragment"));
+            handleIntent(intent);
+        }
     }
 
     private void processAutoIncompleteTasks() {
@@ -345,12 +390,48 @@ public class MainActivity extends AppCompatActivity {
     private void handleIntent(Intent intent) {
         if (intent == null) return;
         String openFragment = intent.getStringExtra("open_fragment");
-        if ("notifications".equals(openFragment)) {
+        Log.d(TAG, "handleIntent called with open_fragment: " + openFragment);
+        
+        if (openFragment != null) {
+            pendingOpenFragment = openFragment;
+            Log.d(TAG, "Saved pending fragment from intent: " + openFragment);
+            
+            // Ako je korisnik već prijavljen, odmah obrađuj fragment
+            if (authViewModel != null && authViewModel.getCurrentUser().getValue() != null) {
+                Log.d(TAG, "User already logged in, handling fragment immediately");
+                handlePendingFragment();
+            }
+        }
+    }
+
+    private void handlePendingFragment() {
+        if (pendingOpenFragment == null) return;
+        
+        Log.d(TAG, "Handling pending fragment: " + pendingOpenFragment);
+        
+        if ("notifications".equals(pendingOpenFragment)) {
+            Log.d(TAG, "Loading NotificationsFragment");
             getSupportFragmentManager()
                     .beginTransaction()
                     .replace(R.id.fragmentContainer, new NotificationsFragment())
                     .addToBackStack(null)
                     .commit();
+        } else if ("chat".equals(pendingOpenFragment)) {
+            Log.d(TAG, "Starting SpecialMissionActivity with chat fragment");
+            Intent missionIntent = new Intent(this, SpecialMissionActivity.class);
+            missionIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            missionIntent.putExtra("open_fragment", "chat");
+            startActivity(missionIntent);
+        }
+        
+        // Očisti pending fragment
+        pendingOpenFragment = null;
+        
+        // Očisti intent extra da se ne ponavlja
+        Intent intent = getIntent();
+        if (intent != null && intent.hasExtra("open_fragment")) {
+            intent.removeExtra("open_fragment");
+            setIntent(intent);
         }
     }
 }

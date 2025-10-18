@@ -21,6 +21,7 @@ public class User {
     private int goldBadges = 0;             // Broj zlatnih badge-ova
     private List<String> friends;          // Lista UID prijatelja
     private String allianceId;              // ID alijanse kojoj korisnik pripada
+    private List<String> fcmTokens;        // FCM tokeni za push notifikacije
 
     public User() {
         // Default constructor required for calls to DataSnapshot.getValue(User.class)
@@ -41,7 +42,7 @@ public class User {
     }
 
     public User(String username, String email, String avatar) {
-        this.uid = uid;
+        // uid will be set separately
         this.username = username;
         this.email = email;
         this.title = "Beginner";
@@ -180,6 +181,14 @@ public class User {
 
     public void setFriends(List<String> friends) {
         this.friends = friends;
+    }
+
+    public List<String> getFcmTokens() {
+        return fcmTokens;
+    }
+
+    public void setFcmTokens(List<String> fcmTokens) {
+        this.fcmTokens = fcmTokens;
     }
 
 }

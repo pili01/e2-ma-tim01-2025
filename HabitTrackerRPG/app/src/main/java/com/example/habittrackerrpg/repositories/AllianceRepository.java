@@ -10,6 +10,7 @@ import com.example.habittrackerrpg.models.User;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.example.habittrackerrpg.repositories.NotificationsRepository;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -26,15 +27,17 @@ public class AllianceRepository {
     private final MutableLiveData<String> errorLiveData;
     private final FirebaseFirestore db;
     private final MutableLiveData<Boolean> updateUserLiveDataFromAllianceRepository;
+    private final NotificationsRepository notificationsRepository;
 
     @Inject
-    public AllianceRepository() {
+    public AllianceRepository(NotificationsRepository notificationsRepository) {
         auth = FirebaseAuth.getInstance();
         allianceCreatedLiveData = new MutableLiveData<>();
         updateUserLiveDataFromAllianceRepository = new MutableLiveData<>();
 
         errorLiveData = new MutableLiveData<>();
         db = FirebaseFirestore.getInstance();
+        this.notificationsRepository = notificationsRepository;
     }
 
     public MutableLiveData<Boolean> getUpdateUserLiveData() {
@@ -173,6 +176,9 @@ public class AllianceRepository {
                                 .addOnSuccessListener(documentReference -> {
                                     callback.accept("Korisnik je uspješno pozvan u savez.");
                                     invitedUserCallback.accept(userId);
+                                    
+                                    // Send notification to invited user
+                                    sendAllianceInviteNotification(userId, allianceId, documentReference.getId());
                                 })
                                 .addOnFailureListener(e -> {
                                     Log.e(TAG, "Greška pri slanju poziva u savez: ", e);
@@ -295,6 +301,193 @@ public class AllianceRepository {
                     errorLiveData.setValue("Greška pri proveri vođe saveza: " + e.getMessage());
                     callback.accept(false);
                 });
+    }
+
+    // Handle alliance invite response
+    public void respondToAllianceInvite(String inviteId, String userId, boolean accepted, Consumer<String> callback) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser == null) {
+            callback.accept("Nema prijavljenog korisnika.");
+            return;
+        }
+
+        String currentUserId = fUser.getUid();
+        
+        // Check if user is already in an alliance
+        db.collection("users").document(currentUserId).get()
+            .addOnSuccessListener(userDoc -> {
+                if (userDoc.exists()) {
+                    String currentAllianceId = userDoc.getString("allianceId");
+                    
+                    if (accepted) {
+                        // Check if user can leave current alliance (no active missions)
+                        if (currentAllianceId != null && !currentAllianceId.isEmpty()) {
+                            checkCanUserLeave(currentAllianceId, currentUserId, canLeave -> {
+                                if (!canLeave) {
+                                    callback.accept("Ne možete napustiti trenutni savez dok postoje aktivne specijalne misije.");
+                                } else {
+                                    proceedWithInviteResponse(inviteId, userId, accepted, currentAllianceId, callback);
+                                }
+                            });
+                        } else {
+                            proceedWithInviteResponse(inviteId, userId, accepted, null, callback);
+                        }
+                    } else {
+                        // Just decline the invite
+                        updateInviteStatus(inviteId, "declined", callback);
+                    }
+                } else {
+                    callback.accept("Korisnik nije pronađen.");
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Greška pri dohvatanju korisnika: ", e);
+                callback.accept("Greška pri dohvatanju podataka korisnika: " + e.getMessage());
+            });
+    }
+
+    private void proceedWithInviteResponse(String inviteId, String userId, boolean accepted, String currentAllianceId, Consumer<String> callback) {
+        // Null check for inviteId
+        if (inviteId == null || inviteId.isEmpty()) {
+            callback.accept("Greška: ID poziva je null ili prazan.");
+            return;
+        }
+        
+        // Get invite details
+        db.collection("alliance_invites").document(inviteId).get()
+            .addOnSuccessListener(inviteDoc -> {
+                if (!inviteDoc.exists()) {
+                    callback.accept("Poziv nije pronađen.");
+                    return;
+                }
+
+                String allianceId = inviteDoc.getString("allianceId");
+                String invitedUserId = inviteDoc.getString("userId");
+
+                if (!userId.equals(invitedUserId)) {
+                    callback.accept("Nemate dozvolu da odgovorite na ovaj poziv.");
+                    return;
+                }
+
+                if (accepted) {
+                    // Leave current alliance if exists
+                    if (currentAllianceId != null && !currentAllianceId.isEmpty()) {
+                        db.collection("users").document(userId).update("allianceId", null)
+                            .addOnSuccessListener(aVoid -> {
+                                joinNewAlliance(allianceId, userId, inviteId, callback);
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Greška pri napuštanju trenutnog saveza: ", e);
+                                callback.accept("Greška pri napuštanju trenutnog saveza: " + e.getMessage());
+                            });
+                    } else {
+                        joinNewAlliance(allianceId, userId, inviteId, callback);
+                    }
+                } else {
+                    updateInviteStatus(inviteId, "declined", callback);
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Greška pri dohvatanju poziva: ", e);
+                callback.accept("Greška pri dohvatanju poziva: " + e.getMessage());
+            });
+    }
+
+    private void joinNewAlliance(String allianceId, String userId, String inviteId, Consumer<String> callback) {
+        // Add user to new alliance
+        db.collection("users").document(userId).update("allianceId", allianceId)
+            .addOnSuccessListener(aVoid -> {
+                // Update invite status
+                updateInviteStatus(inviteId, "accepted", callback);
+                
+                // Notify alliance creator
+                notifyAllianceCreator(allianceId, userId);
+                
+                updateUserLiveDataFromAllianceRepository.setValue(true);
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Greška pri pridruživanju savezu: ", e);
+                callback.accept("Greška pri pridruživanju savezu: " + e.getMessage());
+            });
+    }
+
+    private void updateInviteStatus(String inviteId, String status, Consumer<String> callback) {
+        // Null check for inviteId
+        if (inviteId == null || inviteId.isEmpty()) {
+            callback.accept("Greška: ID poziva je null ili prazan.");
+            return;
+        }
+        
+        db.collection("alliance_invites").document(inviteId).update("status", status)
+            .addOnSuccessListener(aVoid -> {
+                String message = status.equals("accepted") ? "Uspešno ste se pridružili savezu." : "Poziv je odbijen.";
+                callback.accept(message);
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Greška pri ažuriranju statusa poziva: ", e);
+                callback.accept("Greška pri ažuriranju statusa poziva: " + e.getMessage());
+            });
+    }
+
+    private void notifyAllianceCreator(String allianceId, String newMemberId) {
+        // Get alliance details
+        db.collection("alliances").document(allianceId).get()
+            .addOnSuccessListener(allianceDoc -> {
+                if (allianceDoc.exists()) {
+                    String creatorId = allianceDoc.getString("leaderId");
+                    String allianceName = allianceDoc.getString("name");
+                    
+                    // Get new member details
+                    db.collection("users").document(newMemberId).get()
+                        .addOnSuccessListener(memberDoc -> {
+                            if (memberDoc.exists()) {
+                                String memberUsername = memberDoc.getString("username");
+                                
+                                // Send notification to alliance creator
+                                if (creatorId != null && !creatorId.equals(newMemberId)) {
+                                    notificationsRepository.sendAllianceJoinNotification(creatorId, memberUsername, allianceName);
+                                    Log.d(TAG, "New member " + memberUsername + " joined alliance " + allianceName + ". Creator: " + creatorId);
+                                }
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            Log.e(TAG, "Greška pri dohvatanju podataka novog člana: ", e);
+                        });
+                }
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Greška pri dohvatanju podataka saveza: ", e);
+            });
+    }
+
+    private void sendAllianceInviteNotification(String userId, String allianceId, String inviteId) {
+        FirebaseUser currentUser = auth.getCurrentUser();
+        if (currentUser != null) {
+            // Get current user's username and alliance name
+            db.collection("users").document(currentUser.getUid()).get()
+                .addOnSuccessListener(userDoc -> {
+                    if (userDoc.exists()) {
+                        String fromUsername = userDoc.getString("username");
+                        
+                        // Get alliance name
+                        db.collection("alliances").document(allianceId).get()
+                            .addOnSuccessListener(allianceDoc -> {
+                                if (allianceDoc.exists()) {
+                                    String allianceName = allianceDoc.getString("name");
+                                    
+                                    // Send notification
+                                    notificationsRepository.sendAllianceInviteNotification(userId, fromUsername, allianceName, allianceId, inviteId);
+                                }
+                            })
+                            .addOnFailureListener(e -> {
+                                Log.e(TAG, "Error getting alliance details for notification: ", e);
+                            });
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error getting current user details for notification: ", e);
+                });
+        }
     }
 
     public void clearMessages() {

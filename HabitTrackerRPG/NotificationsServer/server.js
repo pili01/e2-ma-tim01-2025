@@ -144,7 +144,8 @@ app.post('/send-notification', async (req, res) => {
 // Send notification to user by userId
 app.post('/send-notification-to-user', async (req, res) => {
     try {
-        const { userId, title, body, type, data } = req.body;
+        const { userId, title, body, type, allianceId, allianceName, inviteId, fromUsername, persistent, showActions, data } = req.body;
+        console.log('Request to send notification to user:', req.body);
 
         // Validate required fields
         if (!userId || !title || !body) {
@@ -188,6 +189,12 @@ app.post('/send-notification-to-user', async (req, res) => {
                 timestamp: new Date().toISOString(),
                 type: type || 'general',
                 userId: userId,
+                allianceId: allianceId || '',
+                allianceName: allianceName || '',
+                inviteId: inviteId || '',
+                fromUsername: fromUsername || '',
+                persistent: persistent ? 'true' : 'false',
+                showActions: showActions ? 'true' : 'false',
                 ...data
             },
             // Android specific settings for offline delivery

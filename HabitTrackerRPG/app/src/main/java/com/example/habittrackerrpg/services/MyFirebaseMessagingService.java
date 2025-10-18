@@ -158,7 +158,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         // Check if this is an alliance invite notification with action buttons
         if (data != null && data.containsKey("type") && "ALLIANCE_INVITE".equals(data.get("type"))) {
-            addAllianceInviteActions(notificationBuilder, data);
+            Log.d(TAG, "Starting alliance invite notification service");
+            startAllianceInviteService(data);
+            return; // Don't show regular notification
+        } else {
+            Log.d(TAG, "Not an alliance invite notification. Type: " + (data != null ? data.get("type") : "null"));
         }
 
         NotificationManager notificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -169,11 +173,30 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         Log.d(TAG, "Notification sent with ID: " + notificationId);
     }
 
+    private void startAllianceInviteService(Map<String, String> data) {
+        Intent serviceIntent = new Intent(this, AllianceInviteNotificationService.class);
+        serviceIntent.putExtra("title", "Poziv u savez");
+        serviceIntent.putExtra("body", data.get("body"));
+        serviceIntent.putExtra("allianceId", data.get("allianceId"));
+        serviceIntent.putExtra("allianceName", data.get("allianceName"));
+        serviceIntent.putExtra("inviteId", data.get("inviteId"));
+        serviceIntent.putExtra("fromUsername", data.get("fromUsername"));
+        
+        startForegroundService(serviceIntent);
+        Log.d(TAG, "Alliance invite notification service started");
+    }
+
     private void addAllianceInviteActions(NotificationCompat.Builder builder, Map<String, String> data) {
         String allianceId = data.get("allianceId");
         String allianceName = data.get("allianceName");
         String inviteId = data.get("inviteId");
         String fromUsername = data.get("fromUsername");
+
+        Log.d(TAG, "Adding alliance invite actions with data:");
+        Log.d(TAG, "  Alliance ID: " + allianceId);
+        Log.d(TAG, "  Alliance Name: " + allianceName);
+        Log.d(TAG, "  Invite ID: " + inviteId);
+        Log.d(TAG, "  From Username: " + fromUsername);
 
         // Accept action
         Intent acceptIntent = new Intent(this, AllianceInviteActionReceiver.class);
@@ -199,9 +222,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
         // Add action buttons
         builder.addAction(R.drawable.ic_check, "Prihvati", acceptPendingIntent)
-                .addAction(R.drawable.ic_close, "Odbij", declinePendingIntent)
-                .setOngoing(true) // Make notification persistent (cannot be dismissed)
-                .setAutoCancel(false); // Don't auto-cancel when tapped
+                .addAction(R.drawable.ic_close, "Odbij", declinePendingIntent);
     }
 
     private void createNotificationChannel() {

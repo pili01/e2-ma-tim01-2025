@@ -111,7 +111,10 @@ public class AllianceFragment extends Fragment {
         allianceViewModel.getSearchResultsLiveData().observe(getViewLifecycleOwner(), users -> {
             @SuppressLint("CutPasteId") View searchList = view.findViewById(R.id.alliance_search_list);
             if (users != null && !users.isEmpty()) {
-                users = users.stream().filter(user -> currentUser.getFriends().contains(user.getUid())).collect(Collectors.toList());
+                // Null check for friends list
+                if (currentUser.getFriends() != null) {
+                    users = users.stream().filter(user -> currentUser.getFriends().contains(user.getUid())).collect(Collectors.toList());
+                }
                 searchAdapter.submitList(users);
                 searchList.setVisibility(View.VISIBLE);
             } else {
@@ -128,13 +131,13 @@ public class AllianceFragment extends Fragment {
 
         allianceViewModel.getInvitedUserLiveData().observe(getViewLifecycleOwner(), invitedUser -> {
             if (invitedUser != null) {
-                String notificationMessage = "Korisnik " + currentUser.getUsername() + " vas je pozvao u savez: " + allianceNameText.getText().toString();
-                notificationsViewModel.sendNotification(
-                        invitedUser,
-                        currentUser.getUsername(),
-                        notificationMessage,
-                        NotificationType.ALLIANCE_INVITE
-                );
+//                String notificationMessage = "Korisnik " + currentUser.getUsername() + " vas je pozvao u savez: " + allianceNameText.getText().toString();
+//                notificationsViewModel.sendNotification(
+//                        invitedUser,
+//                        currentUser.getUsername(),
+//                        notificationMessage,
+//                        NotificationType.ALLIANCE_INVITE
+//                );
                 allianceViewModel.clearMessages();
             }
         });

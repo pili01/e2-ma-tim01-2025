@@ -162,4 +162,128 @@ public class NotificationsRepository {
             }
         });
     }
+
+    // Send alliance invite notification with persistent action buttons
+    public void sendAllianceInviteNotification(String toUserId, String fromUsername, String allianceName, String allianceId, String inviteId) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+            String fromUserId = fUser.getUid();
+
+            // Create notification in Firestore first
+            Notification notification = new Notification();
+            notification.setFromUserId(fromUserId);
+            notification.setFromUsername(fromUsername);
+            notification.setToUserId(toUserId);
+            notification.setMessage(fromUsername + " vas poziva da se pridružite savezu '" + allianceName + "'");
+            notification.setType(NotificationType.ALLIANCE_INVITE);
+            notification.setTimestamp(new java.util.Date());
+            notification.setRead(false);
+            
+            // Add custom data for alliance invite
+            Map<String, Object> customData = new HashMap<>();
+            customData.put("allianceId", allianceId);
+            customData.put("allianceName", allianceName);
+            customData.put("inviteId", inviteId);
+            customData.put("actionType", "alliance_invite");
+            notification.setCustomData(customData);
+
+            db.collection("notifications")
+                    .add(notification)
+                    .addOnSuccessListener(documentReference -> {
+                        String generatedId = documentReference.getId();
+                        notification.setId(generatedId);
+                        documentReference.update("id", generatedId);
+
+                        // Send push notification with action buttons
+                        sendAllianceInvitePushNotification(toUserId, fromUsername, allianceName, allianceId, inviteId);
+                    })
+                    .addOnFailureListener(e -> {
+                        Log.e(TAG, "Error sending alliance invite notification: ", e);
+                        errorLiveData.setValue("Error sending alliance invite notification: " + e.getMessage());
+                    });
+        } else {
+            errorLiveData.setValue("No authenticated user.");
+        }
+    }
+
+    // Send notification to alliance creator when someone accepts invite
+    public void sendAllianceJoinNotification(String creatorUserId, String newMemberUsername, String allianceName) {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+            String fromUserId = fUser.getUid();
+
+            Notification notification = new Notification();
+            notification.setFromUserId(fromUserId);
+            notification.setFromUsername(newMemberUsername);
+            notification.setToUserId(creatorUserId);
+            notification.setMessage(newMemberUsername + " se pridružio vašem savezu '" + allianceName + "'");
+            notification.setType(NotificationType.ALLIANCE_INVITE_ACCEPTED);
+            notification.setTimestamp(new java.util.Date());
+            notification.setRead(false);
+
+            db.collection("notifications")
+                    .add(notification)
+                    .addOnSuccessListener(documentReference -> {
+                        String generatedId = documentReference.getId();
+                        notification.setId(generatedId);
+                        documentReference.update("id", generatedId);
+
+                        // Send push notification
+                        sendPushNotification(creatorUserId, notification.getMessage(), NotificationType.ALLIANCE_INVITE_ACCEPTED);
+                    })
+                    .addOnFailureListener(e -> {
+                        Log.e(TAG, "Error sending alliance join notification: ", e);
+                        errorLiveData.setValue("Error sending alliance join notification: " + e.getMessage());
+                    });
+        } else {
+            errorLiveData.setValue("No authenticated user.");
+        }
+    }
+
+    private void sendAllianceInvitePushNotification(String toUserId, String fromUsername, String allianceName, String allianceId, String inviteId) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("userId", toUserId);
+        data.put("title", "Poziv u savez");
+        data.put("body", fromUsername + " vas poziva da se pridružite savezu '" + allianceName + "'");
+        data.put("type", "ALLIANCE_INVITE");
+        data.put("allianceId", allianceId);
+        data.put("allianceName", allianceName);
+        data.put("inviteId", inviteId);
+        data.put("fromUsername", fromUsername);
+        data.put("persistent", "true"); // Mark as persistent notification
+        data.put("showActions", "true"); // Enable action buttons
+
+        // Convert to JSON
+        String json = gson.toJson(data);
+
+        // Create HTTP request
+        RequestBody requestBody = RequestBody.create(
+                MediaType.parse("application/json"),
+                json
+        );
+
+        Request request = new Request.Builder()
+                .url(BACKEND_URL + "/send-notification-to-user")
+                .post(requestBody)
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        // Send HTTP request
+        httpClient.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                Log.e(TAG, "Error sending alliance invite push notification", e);
+            }
+
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (response.isSuccessful()) {
+                    Log.d(TAG, "Alliance invite push notification sent successfully");
+                } else {
+                    Log.e(TAG, "Failed to send alliance invite push notification. Response: " + response.code());
+                }
+                response.close();
+            }
+        });
+    }
 }

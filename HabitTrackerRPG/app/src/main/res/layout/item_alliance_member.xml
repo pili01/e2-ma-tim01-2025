@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/task_item_background"
+    android:layout_margin="8dp">
+
+    <TextView
+        android:id="@+id/memberNameText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Member Name"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="@android:color/white"
+        android:layout_marginBottom="8dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/shopPurchasesText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Shop: 0/5"
+            android:textSize="12sp"
+            android:textColor="@android:color/white"
+            android:layout_marginEnd="4dp" />
+
+        <TextView
+            android:id="@+id/bossAttacksText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Boss: 0/10"
+            android:textSize="12sp"
+            android:textColor="@android:color/white"
+            android:layout_marginEnd="4dp" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="4dp">
+
+        <TextView
+            android:id="@+id/easyTasksText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Easy: 0/10"
+            android:textSize="12sp"
+            android:textColor="@android:color/white"
+            android:layout_marginEnd="4dp" />
+
+        <TextView
+            android:id="@+id/hardTasksText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Hard: 0/6"
+            android:textSize="12sp"
+            android:textColor="@android:color/white"
+            android:layout_marginEnd="4dp" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="4dp">
+
+        <TextView
+            android:id="@+id/messageDaysText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Messages: 0"
+            android:textSize="12sp"
+            android:textColor="@android:color/white"
+            android:layout_marginEnd="4dp" />
+
+        <TextView
+            android:id="@+id/noUnfinishedText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="No Unfinished: ✗"
+            android:textSize="12sp"
+            android:textColor="@android:color/holo_red_dark" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/totalDamageText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Damage: 0 HP"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="@android:color/white"
+        android:layout_marginTop="8dp"
+        android:gravity="center" />
+
+</LinearLayout>

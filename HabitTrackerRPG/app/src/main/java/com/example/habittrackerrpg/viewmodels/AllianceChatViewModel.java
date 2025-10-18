@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel;
 
 import com.example.habittrackerrpg.models.AllianceMessage;
 import com.example.habittrackerrpg.repositories.AllianceChatRepository;
+import com.example.habittrackerrpg.services.SpecialMissionService;
 
 import java.util.List;
 
@@ -15,10 +16,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel;
 @HiltViewModel
 public class AllianceChatViewModel extends ViewModel {
     private final AllianceChatRepository repository;
+    private final SpecialMissionService specialMissionService;
 
     @Inject
-    public AllianceChatViewModel(AllianceChatRepository repository) {
+    public AllianceChatViewModel(AllianceChatRepository repository, SpecialMissionService specialMissionService) {
         this.repository = repository;
+        this.specialMissionService = specialMissionService;
     }
 
     public LiveData<List<AllianceMessage>> getMessages() {
@@ -31,6 +34,9 @@ public class AllianceChatViewModel extends ViewModel {
 
     public void send(String allianceId, String senderId, String senderUsername, String text) {
         repository.sendMessage(allianceId, senderId, senderUsername, text);
+        
+        // Pozovi SpecialMissionService za HP damage
+        specialMissionService.processAllianceMessage(senderId);
     }
 
     @Override

@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
+import com.example.habittrackerrpg.adapters.AllianceMemberAdapter;
 import com.example.habittrackerrpg.models.Alliance;
 import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.viewmodels.AllianceViewModel;
@@ -54,6 +55,7 @@ public class SpecialMissionProgressFragment extends Fragment {
     
     // Alliance Progress
     private RecyclerView membersRecyclerView;
+    private AllianceMemberAdapter membersAdapter;
     
     // Mission Control
     private Button startMissionButton;
@@ -64,6 +66,7 @@ public class SpecialMissionProgressFragment extends Fragment {
     private boolean isUserLeader = false;
     private boolean isCreatingMission = false;
     private String lastCompletedMissionIdShown = null;
+    private boolean showingCompletedMission = false;
 
     @Nullable
     @Override
@@ -133,7 +136,10 @@ public class SpecialMissionProgressFragment extends Fragment {
         membersRecyclerView.setLayoutManager(
             new LinearLayoutManager(requireContext())
         );
-        // Adapter će biti dodat kasnije
+        
+        // Initialize adapter
+        membersAdapter = new AllianceMemberAdapter(requireContext());
+        membersRecyclerView.setAdapter(membersAdapter);
     }
 
     private void setupClickListeners() {
@@ -213,14 +219,16 @@ public class SpecialMissionProgressFragment extends Fragment {
                         lastCompletedMissionIdShown = mission.getMissionId();
                     }
                     // Show completed mission UI (not reset to zeros)
+                    showingCompletedMission = true;
                     showCompletedMissionUI(mission);
                 } else {
+                    showingCompletedMission = false;
                     showMissionUI(mission);
                     updateUI();
                 }
             } else {
                 Log.d(TAG, "No active mission found");
-                if (!isCreatingMission) {
+                if (!isCreatingMission && !showingCompletedMission) {
                     showNoMissionUI();
                 }
             }
@@ -375,7 +383,15 @@ public class SpecialMissionProgressFragment extends Fragment {
                     bossAttacksText.setText("Boss Attacks: " + userProgress.getSuccessfulBossAttacks() + "/10");
                     easyTasksText.setText("Easy Tasks: " + userProgress.getEasyTasksCompleted() + "/10");
                     hardTasksText.setText("Hard Tasks: " + userProgress.getHardTasksCompleted() + "/6");
-                    messageDaysText.setText("Message Days: " + userProgress.getMessageDaysCount());
+                    // Check if message was sent today
+                    boolean messageSentToday = checkIfMessageSentToday(userProgress);
+                    if (messageSentToday) {
+                        messageDaysText.setText("Message Sent Today: ✓");
+                        messageDaysText.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
+                    } else {
+                        messageDaysText.setText("Message Sent Today: ✗");
+                        messageDaysText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
+                    }
                     
                     if (userProgress.isNoUnfinishedTasksBonus()) {
                         noUnfinishedText.setText("No Unfinished Tasks: ✓");
@@ -390,14 +406,44 @@ public class SpecialMissionProgressFragment extends Fragment {
                     // No progress found - show zeros
                     showDefaultProgress();
                 }
+                
+                // Update alliance members progress (exclude current user)
+                if (membersAdapter != null) {
+                    java.util.List<com.example.habittrackerrpg.models.MemberProgress> otherMembers = new java.util.ArrayList<>();
+                    for (com.example.habittrackerrpg.models.MemberProgress member : mission.getMemberProgress().values()) {
+                        if (!member.getUserId().equals(currentUser.getUid())) {
+                            otherMembers.add(member);
+                        }
+                    }
+                    membersAdapter.updateMembers(otherMembers);
+                }
             } else {
                 // No mission - show default
                 showDefaultProgress();
+                if (membersAdapter != null) {
+                    membersAdapter.updateMembers(new java.util.ArrayList<>());
+                }
             }
         } else {
             // No user - show default
             showDefaultProgress();
+            if (membersAdapter != null) {
+                membersAdapter.updateMembers(new java.util.ArrayList<>());
+            }
         }
+    }
+
+    private boolean checkIfMessageSentToday(com.example.habittrackerrpg.models.MemberProgress userProgress) {
+        long currentTime = System.currentTimeMillis();
+        long lastMessageTime = userProgress.getLastMessageTimestamp();
+        long oneDayInMillis = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
+        
+        if (lastMessageTime == 0) {
+            return false; // No message ever sent
+        }
+        
+        // Check if message was sent within last 24 hours
+        return (currentTime - lastMessageTime) < oneDayInMillis;
     }
 
     private void showDefaultProgress() {
@@ -405,7 +451,8 @@ public class SpecialMissionProgressFragment extends Fragment {
         bossAttacksText.setText("Boss Attacks: 0/10");
         easyTasksText.setText("Easy Tasks: 0/10");
         hardTasksText.setText("Hard Tasks: 0/6");
-        messageDaysText.setText("Message Days: 0");
+        messageDaysText.setText("Message Sent Today: ✗");
+        messageDaysText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
         noUnfinishedText.setText("No Unfinished Tasks: ✗");
         noUnfinishedText.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
         totalDamageText.setText("Total Damage: 0 HP");

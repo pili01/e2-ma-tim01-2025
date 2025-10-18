@@ -612,13 +612,16 @@ public class SpecialMissionService {
                     // Update timestamp
                     progress.setLastMessageTimestamp(currentTime);
                     
+                    // Add damage to member's total damage dealt
+                    progress.addTotalDamage(4);
+                    
                     // Deal 4 HP damage to boss
                     repository.dealDamageToBoss(mission.getMissionId(), 4);
                     
                     // Update member progress in mission
                     repository.updateMemberProgress(mission.getMissionId(), userId, progress);
                     
-                    Log.d(TAG, "User " + userId + " dealt 4 HP damage to boss via alliance message");
+                    Log.d(TAG, "User " + userId + " dealt 4 HP damage to boss via alliance message, total damage: " + progress.getTotalDamageDealt());
                 }
                 
                 // Remove observer to avoid infinite loops

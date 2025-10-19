@@ -36,4 +36,8 @@
     <color name="connector_active">@color/primary_color</color>
     <color name="connector_inactive">@color/on_background</color>
 
+    <!-- Button colors -->
+    <color name="primary">@color/primary_color</color>
+    <color name="secondary">@color/secondary_color</color>
+
 </resources>

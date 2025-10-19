@@ -1,5 +1,6 @@
 package com.example.habittrackerrpg.fragments;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,13 +16,29 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.habittrackerrpg.R;
 import com.example.habittrackerrpg.adapters.NotificationsAdapter;
+import com.example.habittrackerrpg.dialogs.AllianceInviteDialog;
 import com.example.habittrackerrpg.models.User;
+import com.example.habittrackerrpg.repositories.AllianceRepository;
+import com.example.habittrackerrpg.repositories.NotificationsRepository;
+import com.example.habittrackerrpg.services.AllianceInviteNotificationService;
 import com.example.habittrackerrpg.viewmodels.NotificationsViewModel;
+import com.google.firebase.auth.FirebaseAuth;
 
-public class NotificationsFragment extends Fragment {
+import javax.inject.Inject;
+
+import dagger.hilt.android.AndroidEntryPoint;
+
+@AndroidEntryPoint
+public class NotificationsFragment extends Fragment implements AllianceInviteDialog.OnAllianceInviteResponseListener, NotificationsAdapter.OnNotificationClickedListener {
 
     private NotificationsViewModel notificationsViewModel;
     private NotificationsAdapter notificationsAdapter;
+    
+    @Inject
+    AllianceRepository allianceRepository;
+    
+    @Inject
+    NotificationsRepository notificationsRepository;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -33,7 +50,7 @@ public class NotificationsFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         notificationsViewModel = new ViewModelProvider(requireActivity()).get(NotificationsViewModel.class);
-        notificationsAdapter = new NotificationsAdapter(notificationsViewModel::markAsRead, this::openUserProfile);
+        notificationsAdapter = new NotificationsAdapter(notificationsViewModel::markAsRead, this);
 
         RecyclerView recyclerView = view.findViewById(R.id.notifications_list);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -64,5 +81,58 @@ public class NotificationsFragment extends Fragment {
                 .replace(R.id.fragmentContainer, ProfileFragment.newInstance(userId))
                 .addToBackStack(null)
                 .commit();
+    }
+    
+    @Override
+    public void onNotificationClicked(String notificationId) {
+        openUserProfile(notificationId);
+    }
+    
+    @Override
+    public void onAllianceInviteClicked(String inviteId, String allianceId, String allianceName, String fromUsername) {
+        showAllianceInviteDialog(inviteId, allianceId, allianceName, fromUsername);
+    }
+    
+    private void showAllianceInviteDialog(String inviteId, String allianceId, String allianceName, String fromUsername) {
+        String currentUserId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        AllianceInviteDialog dialog = AllianceInviteDialog.newInstance(
+            allianceName, fromUsername, inviteId, allianceId, currentUserId);
+        dialog.setOnAllianceInviteResponseListener(this);
+        dialog.show(getParentFragmentManager(), "AllianceInviteDialog");
+    }
+    
+    @Override
+    public void onAcceptInvite(String inviteId, String allianceId, String allianceName, String fromUsername) {
+        String currentUserId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        
+        allianceRepository.respondToAllianceInvite(inviteId, currentUserId, true, result -> {
+            if (result.contains("Uspešno")) {
+//                // Send notification to alliance creator
+//                allianceRepository.getAllianceCreatorId(allianceId, creatorId -> {
+//                    if (creatorId != null) {
+//                        notificationsRepository.sendAllianceJoinNotification(creatorId, fromUsername, allianceName);
+//                    }
+//                });
+//                
+                // Stop the foreground service if running
+                AllianceInviteNotificationService.stopService(requireContext());
+                
+                Toast.makeText(requireContext(), "Uspešno ste se pridružili savezu!", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(requireContext(), result, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+    
+    @Override
+    public void onDeclineInvite(String inviteId, String allianceId) {
+        String currentUserId = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        
+        allianceRepository.respondToAllianceInvite(inviteId, currentUserId, false, result -> {
+            // Stop the foreground service if running
+            AllianceInviteNotificationService.stopService(requireContext());
+            
+            Toast.makeText(requireContext(), "Poziv je odbijen", Toast.LENGTH_SHORT).show();
+        });
     }
 }

@@ -30,6 +30,7 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
 
     public interface OnNotificationClickedListener {
         void onNotificationClicked(String notificationId);
+        void onAllianceInviteClicked(String inviteId, String allianceId, String allianceName, String fromUsername);
     }
 
     public NotificationsAdapter(OnMarkAsReadListener listener, OnNotificationClickedListener notificationClickedListener) {
@@ -73,6 +74,18 @@ public class NotificationsAdapter extends RecyclerView.Adapter<NotificationsAdap
             }
             if (notification.getType() == NotificationType.FRIEND_REQUEST) {
                 notificationClickedListener.onNotificationClicked(notification.getFromUserId());
+            } else if (notification.getType() == NotificationType.ALLIANCE_INVITE) {
+                // Extract alliance invite data from customData
+                if (notification.getCustomData() != null) {
+                    String inviteId = (String) notification.getCustomData().get("inviteId");
+                    String allianceId = (String) notification.getCustomData().get("allianceId");
+                    String allianceName = (String) notification.getCustomData().get("allianceName");
+                    String fromUsername = notification.getFromUsername();
+                    
+                    if (inviteId != null && allianceId != null && allianceName != null) {
+                        notificationClickedListener.onAllianceInviteClicked(inviteId, allianceId, allianceName, fromUsername);
+                    }
+                }
             }
         });
     }

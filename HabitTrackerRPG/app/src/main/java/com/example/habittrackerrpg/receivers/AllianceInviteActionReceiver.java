@@ -75,7 +75,11 @@ public class AllianceInviteActionReceiver extends BroadcastReceiver {
             
             if (result.contains("Uspešno")) {
                 // Send notification to alliance creator
-                notificationsRepository.sendAllianceJoinNotification(getCreatorUserId(allianceId), fromUsername, allianceName);
+                allianceRepository.getAllianceCreatorId(allianceId, creatorId -> {
+                    if (creatorId != null) {
+                        notificationsRepository.sendAllianceJoinNotification(creatorId, fromUsername, allianceName);
+                    }
+                });
                 
                 // Stop the foreground service after successful action
                 AllianceInviteNotificationService.stopService(context);
@@ -98,12 +102,6 @@ public class AllianceInviteActionReceiver extends BroadcastReceiver {
             
             Toast.makeText(context, "Poziv je odbijen", Toast.LENGTH_SHORT).show();
         });
-    }
-    
-    private String getCreatorUserId(String allianceId) {
-        // This should ideally be passed as parameter or fetched from the intent
-        // For now, we'll need to implement this properly
-        return null; // TODO: Implement proper creator ID retrieval
     }
     
 }

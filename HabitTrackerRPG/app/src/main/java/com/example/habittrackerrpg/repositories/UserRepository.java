@@ -865,7 +865,7 @@ public class UserRepository {
                             User user = documentSnapshot.toObject(User.class);
                             if (user != null) {
                                 user.setUid(uid);
-                                currentUserLiveData.setValue(user);
+//                                currentUserLiveData.setValue(user);
                                 Log.d(TAG, "Current user data updated via listener: " + user.getSpecialMissionBadges() + " badges");
                             }
                         }

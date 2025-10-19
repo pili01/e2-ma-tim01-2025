@@ -67,6 +67,7 @@ public class StatisticsViewModel extends ViewModel {
     public void fetchStatistics() {
         statisticsRepository.fetchStatisticsData();
         statisticsRepository.fetchXPProgressData();
+        statisticsRepository.getSpecialMissionsStatistics();
     }
 
     public void clearMessages() {

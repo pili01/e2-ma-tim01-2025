@@ -6,25 +6,20 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.habittrackerrpg.models.Statistic;
-import com.example.habittrackerrpg.models.User;
 import com.example.habittrackerrpg.models.XPProgress;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
-import com.google.firebase.auth.FirebaseAuthInvalidUserException;
-import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
-import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -36,7 +31,7 @@ public class StatisticsRepository {
     private final MutableLiveData<Statistic> statisticsLiveData;
     private final MutableLiveData<Map<String, Integer>> xpProgressLiveData;
     private final MutableLiveData<String> errorStatisticsLiveData;
-    private final LiveData<Map<String, Integer>> specialMissionsCountLiveData;
+    private final MutableLiveData<Map<String, Integer>> specialMissionsCountLiveData;
     private final FirebaseFirestore db;
 
     @Inject
@@ -74,6 +69,44 @@ public class StatisticsRepository {
             });
         } else {
             errorStatisticsLiveData.setValue("No authenticated user.");
+        }
+    }
+
+    public void getSpecialMissionsStatistics() {
+        FirebaseUser fUser = auth.getCurrentUser();
+        if (fUser != null) {
+            String uid = fUser.getUid();
+
+            db.collection("special_missions")
+                    .whereArrayContains("memberIds", uid)
+                    .get()
+                    .addOnCompleteListener(task -> {
+                        if (task.isSuccessful()) {
+                            Map<String, Integer> missionCounts = new HashMap<>();
+                            missionCounts.put("started", 0);
+                            missionCounts.put("completed", 0);
+
+                            if (task.getResult() != null && !task.getResult().isEmpty()) {
+                                AtomicInteger finishedMissions = new AtomicInteger();
+                                AtomicInteger startedMissions = new AtomicInteger();
+                                task.getResult().forEach(document -> {
+                                    Boolean completed = document.getBoolean("completed");
+                                    if (completed != null && completed) {
+                                        finishedMissions.getAndIncrement();
+                                    }
+                                    startedMissions.getAndIncrement();
+                                });
+                                missionCounts.put("started", startedMissions.get());
+                                missionCounts.put("completed", finishedMissions.get());
+                                specialMissionsCountLiveData.setValue(missionCounts);
+                            } else {
+                                specialMissionsCountLiveData.setValue(missionCounts);
+                            }
+                        } else {
+                            Exception e = task.getException();
+                            errorStatisticsLiveData.setValue("Error fetching special missions data: " + (e != null ? e.getMessage() : "Unknown error"));
+                        }
+                    });
         }
     }
 

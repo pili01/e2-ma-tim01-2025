@@ -25,7 +25,7 @@ public class SpecialMission {
         this.memberProgress = new HashMap<>();
     }
 
-    public SpecialMission(String missionId, String allianceId, String allianceName, 
+    public SpecialMission(String missionId, String allianceId, String allianceName,
                           String leaderId, List<String> memberIds) {
         this.missionId = missionId;
         this.allianceId = allianceId;
@@ -35,12 +35,12 @@ public class SpecialMission {
         this.totalBossHp = 100 * memberIds.size();
         this.currentBossHp = this.totalBossHp;
         this.startDate = System.currentTimeMillis();
-        this.endDate = this.startDate + (3 * 60 * 1000L); // 3 minuta za testiranje
+        this.endDate = this.startDate + (5 * 60 * 1000L); // 5 minuta za testiranje
         this.isActive = true;
         this.isCompleted = false;
         this.isSuccessful = false;
         this.memberProgress = new HashMap<>();
-        
+
         // Inicijalizuj napredak za svakog člana
         for (String memberId : memberIds) {
             this.memberProgress.put(memberId, new MemberProgress(memberId));
@@ -48,110 +48,110 @@ public class SpecialMission {
     }
 
     // Getters and Setters
-    public String getMissionId() { 
-        return missionId; 
-    }
-    
-    public void setMissionId(String missionId) { 
-        this.missionId = missionId; 
+    public String getMissionId() {
+        return missionId;
     }
 
-    public String getAllianceId() { 
-        return allianceId; 
-    }
-    
-    public void setAllianceId(String allianceId) { 
-        this.allianceId = allianceId; 
+    public void setMissionId(String missionId) {
+        this.missionId = missionId;
     }
 
-    public String getAllianceName() { 
-        return allianceName; 
-    }
-    
-    public void setAllianceName(String allianceName) { 
-        this.allianceName = allianceName; 
+    public String getAllianceId() {
+        return allianceId;
     }
 
-    public String getLeaderId() { 
-        return leaderId; 
-    }
-    
-    public void setLeaderId(String leaderId) { 
-        this.leaderId = leaderId; 
+    public void setAllianceId(String allianceId) {
+        this.allianceId = allianceId;
     }
 
-    public List<String> getMemberIds() { 
-        return memberIds; 
-    }
-    
-    public void setMemberIds(List<String> memberIds) { 
-        this.memberIds = memberIds; 
+    public String getAllianceName() {
+        return allianceName;
     }
 
-    public int getTotalBossHp() { 
-        return totalBossHp; 
-    }
-    
-    public void setTotalBossHp(int totalBossHp) { 
-        this.totalBossHp = totalBossHp; 
+    public void setAllianceName(String allianceName) {
+        this.allianceName = allianceName;
     }
 
-    public int getCurrentBossHp() { 
-        return currentBossHp; 
-    }
-    
-    public void setCurrentBossHp(int currentBossHp) { 
-        this.currentBossHp = currentBossHp; 
+    public String getLeaderId() {
+        return leaderId;
     }
 
-    public long getStartDate() { 
-        return startDate; 
-    }
-    
-    public void setStartDate(long startDate) { 
-        this.startDate = startDate; 
+    public void setLeaderId(String leaderId) {
+        this.leaderId = leaderId;
     }
 
-    public long getEndDate() { 
-        return endDate; 
+    public List<String> getMemberIds() {
+        return memberIds;
     }
-    
-    public void setEndDate(long endDate) { 
-        this.endDate = endDate; 
+
+    public void setMemberIds(List<String> memberIds) {
+        this.memberIds = memberIds;
+    }
+
+    public int getTotalBossHp() {
+        return totalBossHp;
+    }
+
+    public void setTotalBossHp(int totalBossHp) {
+        this.totalBossHp = totalBossHp;
+    }
+
+    public int getCurrentBossHp() {
+        return currentBossHp;
+    }
+
+    public void setCurrentBossHp(int currentBossHp) {
+        this.currentBossHp = currentBossHp;
+    }
+
+    public long getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(long startDate) {
+        this.startDate = startDate;
+    }
+
+    public long getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(long endDate) {
+        this.endDate = endDate;
     }
 
     @PropertyName("active")
-    public boolean isActive() { 
-        return isActive; 
+    public boolean isActive() {
+        return isActive;
     }
-    
+
     @PropertyName("active")
-    public void setActive(boolean active) { 
-        isActive = active; 
+    public void setActive(boolean active) {
+        isActive = active;
     }
 
-    public boolean isCompleted() { 
-        return isCompleted; 
-    }
-    
-    public void setCompleted(boolean completed) { 
-        isCompleted = completed; 
+    public boolean isCompleted() {
+        return isCompleted;
     }
 
-    public boolean isSuccessful() { 
-        return isSuccessful; 
-    }
-    
-    public void setSuccessful(boolean successful) { 
-        isSuccessful = successful; 
+    public void setCompleted(boolean completed) {
+        isCompleted = completed;
     }
 
-    public Map<String, MemberProgress> getMemberProgress() { 
-        return memberProgress; 
+    public boolean isSuccessful() {
+        return isSuccessful;
     }
-    
-    public void setMemberProgress(Map<String, MemberProgress> memberProgress) { 
-        this.memberProgress = memberProgress; 
+
+    public void setSuccessful(boolean successful) {
+        isSuccessful = successful;
+    }
+
+    public Map<String, MemberProgress> getMemberProgress() {
+        return memberProgress;
+    }
+
+    public void setMemberProgress(Map<String, MemberProgress> memberProgress) {
+        this.memberProgress = memberProgress;
     }
 
     // Helper methods
@@ -174,7 +174,7 @@ public class SpecialMission {
             this.isSuccessful = true;
         }
     }
-    
+
     public MemberProgress getMemberProgressById(String userId) {
         return memberProgress.get(userId);
     }

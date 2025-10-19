@@ -76,8 +76,9 @@ public class ProgressFragment extends Fragment {
         xpProgress.setText(" XP: " + user.getXP() + " / " + progress.getXpForNextLevel());
 
         ProgressBar progressBar = view.findViewById(R.id.xpProgressBar);
-        progressBar.setProgress(user.getXP());
-        progressBar.setMax(progress.getXpForNextLevel());
+        float completed = ((float) user.getXP() / (float) progress.getXpForNextLevel()) * 100;
+        progressBar.setProgress((int) completed);
+        progressBar.setMax(100);
 
         List<Level> levels = new ArrayList<>();
         int i = 1;

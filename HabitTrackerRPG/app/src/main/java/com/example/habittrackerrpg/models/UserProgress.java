@@ -28,7 +28,7 @@ public class UserProgress {
     public int getXpForNextLevel() {
         int xpRequired = 200;
         for (int i = 1; i < level; i++) {
-            xpRequired = roundToNextHundred(xpRequired * 2 + xpRequired / 2);
+            xpRequired = xpRequired * 2 + xpRequired / 2;
         }
         Log.d("UserProgress", "XP required for next level (" + (level + 1) + "): " + xpRequired);
         return xpRequired;

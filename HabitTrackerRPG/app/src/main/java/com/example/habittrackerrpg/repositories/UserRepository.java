@@ -866,6 +866,7 @@ public class UserRepository {
                             if (user != null) {
                                 user.setUid(uid);
 //                                currentUserLiveData.setValue(user);
+                                updateUserLiveData.setValue(true);
                                 Log.d(TAG, "Current user data updated via listener: " + user.getSpecialMissionBadges() + " badges");
                             }
                         }

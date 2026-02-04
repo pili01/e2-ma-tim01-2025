@@ -1,89 +1,97 @@
-# 📱 Praćenje navika
+# 📱 Habit Tracking
 
-## 🧭 Uputstvo za pokretanje i rad sa aplikacijom
+## 🧭 Getting Started
 
-Na početku je potrebno registrovati se pomoću **validne email adrese**.  
-Nakon uspešne registracije, **verifikujte email adresu** da bi logovanje bilo moguće.  
-Kada je verifikacija završena i prijava uspešna, korisniku se otvara **glavni ekran aplikacije**.  
+First, register using a **valid email address**.  
+After successful registration, **verify your email** to enable login.  
+Once verification is complete and login is successful, the **main app screen** opens.
 
-> 🔔 Potrebno je dozvoliti obaveštenja da bi aplikacija pravilno radila.
-
----
-
-## 🏠 Glavni meni
-
-Aplikacija koristi sistem tabova:
-
-- **Zadaci** – pregled današnjih zadataka uz mogućnost filtriranja jednokratnih i ponavljajućih zadataka  
-- **Kalendar** – prikaz zadataka po datumima  
-- **Kreiraj** – kreiranje novih zadataka  
-- **Kategorije** – pregled i dodavanje novih kategorija zadataka  
-- **Obaveštenja** – prikaz obaveštenja od strane aplikacije i drugih korisnika  
-- **Profil** – pregled profila trenutno ulogovanog korisnika  
-  - Opcija **Odjava** za izlazak iz naloga  
+> 🔔 Allow notifications so the app can work properly.
 
 ---
 
-## ⚔️ Dodatne funkcionalnosti
+## 🏠 Main Menu
 
-Na glavnom ekranu nalaze se i posebna dugmad:
+The app uses a tab system:
 
-- **BOSS** – dostupno samo kada korisnik ima mogućnost borbe sa Bossom  
-- **Mission** – otvara aktivnost za prikaz poruka u savezu i specijalnih misija  
-
----
-
-## 👤 Profil korisnika
-
-U okviru profila prikazani su korisnički podaci i dodatne opcije:
-
-- **Napredak** – prikaz trenutnog nivoa, titule i XP napretka  
-- **Statistika** – pregled korisničke statistike  
-- **Prodavnica** – kupovina opreme  
-- **Prijatelji** – prikaz i dodavanje prijatelja  
-  - Dodavanje novih prijatelja moguće je putem pretrage profila ili skeniranjem QR koda  
-  - Dugme *Pošalji zahtev za prijateljstvo*  
-  - Opcija za **kreiranje saveza**
+- **Tasks** – overview of today’s tasks with filtering for one-time and recurring tasks
+- **Calendar** – tasks grouped by date
+- **Create** – create new tasks
+- **Categories** – view and add task categories
+- **Notifications** – notifications from the app and other users
+- **Profile** – current user profile overview
+  - **Log out** option to sign out
 
 ---
 
-## 🛡️ Savez
+## ⚔️ Additional Features
 
-U tabu **Savez** korisnik može:
+There are also special buttons on the main screen:
 
-- Pregledati detalje saveza  
-- Dodavati i uklanjati članove  
-- Napustiti savez  
-
----
-
-## 🧟‍♂️ Boss borba
-
-U aktivnosti **Boss** korisnik može:
-
-- Pregledati aktiviranu opremu  
-- Aktivirati drugu ili kupiti novu opremu  
-- Boriti se sa Bossom klikom na **Napad** ili **treskanjem uređaja**
-
-> Kada se borba završi, kovčeg se otvara treskanjem uređaja. 🎁
+- **BOSS** – available only when the user can fight the Boss
+- **Mission** – opens the activity for alliance messages and special missions
 
 ---
 
-## ⚙️ Tehnologije korišćene u projektu
+## 👤 User Profile
 
-- Android Studio  
-- Java  
-- Firebase Authentication & Firestore  
-- Firebase Cloud Messaging (obaveštenja)  
-- Firebase Storage  
+The profile shows user information and additional options:
+
+- **Progress** – current level, title, and XP progress
+- **Statistics** – user statistics overview
+- **Shop** – buy equipment
+- **Friends** – view and add friends
+  - Add new friends by searching profiles or scanning a QR code
+  - _Send friend request_ button
+  - Option to **create an alliance**
 
 ---
 
-## 👨‍💻 Autori
+## 🛡️ Alliance
+
+In the **Alliance** tab, the user can:
+
+- View alliance details
+- Add or remove members
+- Leave the alliance
+
+---
+
+## 🧟‍♂️ Boss Fight
+
+In the **Boss** activity, the user can:
+
+- View equipped items
+- Activate different gear or purchase new gear
+- Fight the Boss by tapping **Attack** or **shaking the device**
+
+> When the fight ends, the chest opens by shaking the device. 🎁
+
+---
+
+## 🔔 Notification Server Configuration
+
+You must add a `.env` file in the Notification Server with Firebase credentials.
+
+- Location: `NotificationsServer/.env`
+- Purpose: store Firebase credentials used by the notification service
+
+---
+
+## ⚙️ Technologies Used
+
+- Android Studio
+- Java
+- Firebase Authentication & Firestore
+- Firebase Cloud Messaging (notifications)
+- Firebase Storage
+
+---
+
+## 👨‍💻 Authors
 
 **Ognjen Papović**  
 **Duško Pilipović**  
-📅 Godina: 2025  
+📅 Year: 2025
 
 ---
-
